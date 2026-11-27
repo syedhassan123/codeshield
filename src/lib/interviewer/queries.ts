@@ -33,6 +33,7 @@ export type SerializedInterview = {
   durationMin: number;
   status: InterviewStatus;
   displayStatus: string;
+  questionGuide: string[];
 };
 
 type PopulatedCandidate = {
@@ -50,6 +51,8 @@ type InterviewLean = {
   durationMin: number;
   status: InterviewStatus;
   candidateId: PopulatedCandidate | mongoose.Types.ObjectId;
+  questionGuide?: string[];
+  interviewerSessionNotes?: string;
 };
 
 export function isValidObjectId(id: string): boolean {
@@ -106,6 +109,7 @@ function serializeInterview(doc: InterviewLean): SerializedInterview {
     durationMin: doc.durationMin,
     status: doc.status,
     displayStatus: formatInterviewStatus(doc.status),
+    questionGuide: Array.isArray(doc.questionGuide) ? doc.questionGuide : [],
   };
 }
 
@@ -263,6 +267,8 @@ export async function getOwnedInterview(
 
 export type InterviewRoomContext = SerializedInterview & {
   interviewerInitials: string;
+  /** Present only for the assigned interviewer — never sent to candidates. */
+  interviewerSessionNotes?: string;
 };
 
 /**
@@ -308,10 +314,19 @@ export async function getInterviewForParticipant(
       ? null
       : doc.interviewerId;
 
-  return {
+  const room: InterviewRoomContext = {
     ...serialized,
     interviewerInitials: initials(interviewer?.name ?? "You"),
   };
+
+  if (role === "interviewer") {
+    room.interviewerSessionNotes =
+      typeof doc.interviewerSessionNotes === "string"
+        ? doc.interviewerSessionNotes
+        : "";
+  }
+
+  return room;
 }
 
 const CANDIDATE_LIST_LIMIT = 100;

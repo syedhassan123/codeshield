@@ -408,6 +408,8 @@ const MOTION_CSS = `
 @media (prefers-reduced-motion:reduce){.cs-seq>*,.cs-drift{animation:none}}
 `;
 
+export const dynamic = "force-dynamic";
+
 function GroupLabel({ children }: { children: React.ReactNode }) {
   return (
     <div className="mb-2.5 flex items-center gap-3 px-0.5">

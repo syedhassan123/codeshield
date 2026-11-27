@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { ZodError } from "zod";
+import { ZodError, z } from "zod";
 import { ActionError, requireInterviewer } from "@/lib/auth-guards";
 import { connectDB } from "@/lib/db";
 import { createServerOp } from "@/lib/debug";
@@ -24,6 +24,12 @@ import {
   startOwnedInterview,
 } from "@/lib/interviewer/lifecycle";
 import { submitInterviewEvaluationSchema } from "@/lib/validators/interview-evaluation";
+import { Interview } from "@/models/Interview";
+
+const sessionNotesSchema = z.object({
+  interviewId: z.string().min(1),
+  notes: z.string().max(5000),
+});
 
 function revalidateInterviewSurfaces() {
   revalidatePath("/admin/interviews");
@@ -345,6 +351,40 @@ export async function submitInterviewEvaluationAction(raw: unknown) {
     revalidatePath(`/interviewer/evaluations/${input.interviewId}`);
 
     return op.respond(saved);
+  } catch (error) {
+    return op.respondError(error);
+  }
+}
+
+export async function saveInterviewSessionNotesAction(raw: unknown) {
+  const op = createServerOp({
+    domain: "INTERVIEW",
+    operation: "SAVE_SESSION_NOTES",
+    source: "SERVER-ACTION",
+  });
+
+  try {
+    const session = await requireInterviewer();
+    op.auth(session.user);
+    const input = sessionNotesSchema.parse(raw);
+    if (!isValidObjectId(input.interviewId)) {
+      throw new ActionError("Interview not found.");
+    }
+    await connectDB();
+    const updated = await Interview.findOneAndUpdate(
+      {
+        _id: input.interviewId,
+        interviewerId: session.user.id,
+        status: { $in: ["scheduled", "in_progress"] },
+      },
+      { $set: { interviewerSessionNotes: input.notes } },
+      { new: true },
+    );
+    if (!updated) {
+      throw new ActionError("Interview not found or not editable.");
+    }
+    revalidatePath(`/interviewer/room/${input.interviewId}`);
+    return op.respond({ success: true });
   } catch (error) {
     return op.respondError(error);
   }

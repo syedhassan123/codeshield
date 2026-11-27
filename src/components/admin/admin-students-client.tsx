@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { UserPlus } from "lucide-react";
 import { listAdminStudentsAction } from "@/lib/actions/admin";
+import { deactivateStudentAction } from "@/lib/actions/admin-data";
 import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Modal } from "@/components/ui/modal";
 import { initials } from "@/lib/utils";
 
 type StudentRow = {
@@ -19,7 +21,11 @@ type StudentRow = {
   status: string;
 };
 
-export function AdminStudentsClient() {
+export function AdminStudentsClient({
+  listRevision = 0,
+}: {
+  listRevision?: number;
+}) {
   const [rows, setRows] = useState<StudentRow[]>([]);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("all");
@@ -29,6 +35,10 @@ export function AdminStudentsClient() {
   const [error, setError] = useState("");
   const [loaded, setLoaded] = useState(false);
   const [pending, startTransition] = useTransition();
+  const [deactivateId, setDeactivateId] = useState<string | null>(null);
+  const pageRef = useRef(page);
+  pageRef.current = page;
+  const loadRef = useRef<(nextPage?: number) => void>(() => undefined);
 
   const load = (nextPage = page) => {
     setError("");
@@ -54,10 +64,44 @@ export function AdminStudentsClient() {
     });
   };
 
+  loadRef.current = load;
+
   useEffect(() => {
-    load(1);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    loadRef.current(1);
+  }, [listRevision]);
+
+  useEffect(() => {
+    const refresh = () => loadRef.current(pageRef.current);
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) refresh();
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
+    window.addEventListener("pageshow", onPageShow);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.removeEventListener("pageshow", onPageShow);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, []);
+
+  const deactivate = () => {
+    if (!deactivateId) return;
+    startTransition(async () => {
+      const result = await deactivateStudentAction({ id: deactivateId });
+      if ("error" in result && result.error) {
+        setError(result.error);
+        return;
+      }
+      setRows((prev) =>
+        prev.map((row) =>
+          row.id === deactivateId ? { ...row, status: "suspended" } : row,
+        ),
+      );
+      setDeactivateId(null);
+    });
+  };
 
   return (
     <div>
@@ -102,6 +146,7 @@ export function AdminStudentsClient() {
               <th className="text-left py-3 px-4">Avg Score</th>
               <th className="text-left py-3 px-4">Violations</th>
               <th className="text-left py-3 px-4">Status</th>
+              <th className="text-right py-3 px-4">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -132,11 +177,26 @@ export function AdminStudentsClient() {
                   {student.violations === 0 ? "Clean" : student.violations}
                 </td>
                 <td className="py-3 px-4 capitalize">{student.status}</td>
+                <td className="py-3 px-4 text-right">
+                  {student.status === "suspended" ? (
+                    <span className="text-xs text-muted-foreground">Deactivated</span>
+                  ) : (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="border-danger/40 text-danger"
+                      disabled={pending}
+                      onClick={() => setDeactivateId(student.id)}
+                    >
+                      Deactivate Student
+                    </Button>
+                  )}
+                </td>
               </tr>
             ))}
             {!rows.length && (
               <tr>
-                <td colSpan={6} className="py-8 text-center text-muted-foreground">
+                <td colSpan={7} className="py-8 text-center text-muted-foreground">
                   {loaded ? "No students match your filters." : "Loading students…"}
                 </td>
               </tr>
@@ -172,6 +232,27 @@ export function AdminStudentsClient() {
       )}
 
       {error && <p className="text-sm font-medium text-danger mt-4">{error}</p>}
+
+      <Modal
+        open={Boolean(deactivateId)}
+        onClose={() => setDeactivateId(null)}
+        title="Deactivate Student?"
+        description="The student will not be able to sign in. Attempts, results, interviews, and certificates stay in place. This is not a delete."
+      >
+        <div className="flex justify-end gap-2">
+          <Button variant="outline" onClick={() => setDeactivateId(null)} disabled={pending}>
+            Cancel
+          </Button>
+          <Button
+            className="bg-danger text-white"
+            style={{ backgroundImage: "none" }}
+            disabled={pending}
+            onClick={deactivate}
+          >
+            {pending ? "Deactivating…" : "Deactivate Student"}
+          </Button>
+        </div>
+      </Modal>
     </div>
   );
 }

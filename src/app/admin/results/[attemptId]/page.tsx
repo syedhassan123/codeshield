@@ -1,7 +1,10 @@
 import { redirect } from "next/navigation";
 import { AdminAttemptDetailClient } from "@/components/admin/admin-attempt-detail-client";
+import { getAiGradingConfiguredAction } from "@/lib/actions/admin-data";
 import { getAdminAttemptDetailAction } from "@/lib/actions/grading";
 import { requirePageRole } from "@/lib/safe-auth";
+
+export const dynamic = "force-dynamic";
 
 export default async function AdminAttemptDetailPage({
   params,
@@ -10,7 +13,10 @@ export default async function AdminAttemptDetailPage({
 }) {
   const { attemptId } = await params;
   await requirePageRole(["admin"]);
-  const data = await getAdminAttemptDetailAction(attemptId);
+  const [data, aiConfig] = await Promise.all([
+    getAdminAttemptDetailAction(attemptId),
+    getAiGradingConfiguredAction(),
+  ]);
 
   if ("error" in data && data.error) {
     redirect("/admin/results");
@@ -36,6 +42,9 @@ export default async function AdminAttemptDetailPage({
         "proctoringReview" in data && data.proctoringReview
           ? data.proctoringReview
           : undefined
+      }
+      aiGradingConfigured={
+        "configured" in aiConfig ? aiConfig.configured : false
       }
     />
   );

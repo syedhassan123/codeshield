@@ -38,6 +38,7 @@ import type { SerializedAttempt, SerializedResult } from "@/lib/serializers";
 import { displayType } from "@/lib/serializers";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { AdminAttemptLifecyclePanel } from "@/components/admin/admin-attempt-lifecycle";
 import { PageHeader } from "@/components/ui/page-header";
 import { AdminSecurityReport } from "@/components/admin/admin-security-report";
 import { AdminProctoringAnalysisReport } from "@/components/admin/admin-proctoring-analysis-report";
@@ -309,6 +310,7 @@ export function AdminAttemptDetailClient({
   recording = null,
   proctoringAnalysis = null,
   proctoringReview = unreviewedProctoringCase(),
+  aiGradingConfigured = false,
 }: {
   attempt: SerializedAttempt;
   student: { id: string; name: string; email: string };
@@ -329,6 +331,7 @@ export function AdminAttemptDetailClient({
   recording?: SerializedExamRecording | null;
   proctoringAnalysis?: ProctoringAnalysis | null;
   proctoringReview?: ProctoringCaseReviewView;
+  aiGradingConfigured?: boolean;
 }) {
   /* ---------- state ---------- */
   const [attempt] = useState(initialAttempt);
@@ -608,6 +611,11 @@ export function AdminAttemptDetailClient({
         timeTaken={timeTaken}
       />
 
+      <AdminAttemptLifecyclePanel
+        attemptId={attempt.id}
+        hasResult={Boolean(result)}
+      />
+
       {proctoringAnalysis ? (
         <AdminProctoringAnalysisReport analysis={proctoringAnalysis} />
       ) : (
@@ -761,6 +769,7 @@ export function AdminAttemptDetailClient({
                       onToggle={() => toggle(q)}
                       grade={grade}
                       ai={ai}
+                      aiGradingConfigured={aiGradingConfigured}
                     />
                   );
                 })}
@@ -1614,6 +1623,7 @@ function QuestionCard({
   onToggle,
   grade,
   ai,
+  aiGradingConfigured = false,
 }: {
   q: Question;
   index: number;
@@ -1622,6 +1632,7 @@ function QuestionCard({
   onToggle: () => void;
   grade: GradeProps;
   ai?: AiProps;
+  aiGradingConfigured?: boolean;
 }) {
   const tone = toneOf(q);
   const t = TONE[tone];
@@ -1714,7 +1725,12 @@ function QuestionCard({
           {q.type === "mcq" && <McqBody q={q} />}
           {q.type === "coding" && <CodingBody q={q} grade={grade} />}
           {q.type !== "mcq" && q.type !== "coding" && (
-            <SubjectiveBody q={q} grade={grade} ai={ai} />
+            <SubjectiveBody
+              q={q}
+              grade={grade}
+              ai={ai}
+              aiGradingConfigured={aiGradingConfigured}
+            />
           )}
         </div>
       </Collapse>
@@ -1985,10 +2001,12 @@ function SubjectiveBody({
   q,
   grade,
   ai,
+  aiGradingConfigured = false,
 }: {
   q: Question;
   grade: GradeProps;
   ai?: AiProps;
+  aiGradingConfigured?: boolean;
 }) {
   const text = q.textAnswer.trim();
   const words = text ? text.split(/\s+/).filter(Boolean).length : 0;
@@ -2042,6 +2060,7 @@ function SubjectiveBody({
         q={q}
         grade={grade}
         ai={ai}
+        aiGradingConfigured={aiGradingConfigured}
         title="Grade this answer"
         feedbackPlaceholder="Optional feedback for the student"
         saveLabel="Save grade"
@@ -2097,6 +2116,7 @@ function GradeEditor({
   q,
   grade,
   ai,
+  aiGradingConfigured = false,
   title,
   feedbackPlaceholder,
   saveLabel,
@@ -2104,6 +2124,7 @@ function GradeEditor({
   q: Question;
   grade: GradeProps;
   ai?: AiProps;
+  aiGradingConfigured?: boolean;
   title: string;
   feedbackPlaceholder: string;
   saveLabel: string;
@@ -2309,11 +2330,19 @@ function GradeEditor({
       {/* Actions */}
       <div className="flex flex-wrap items-center gap-3">
         {ai && (
-          <AiSuggestButton
-            loading={ai.loading}
-            disabled={ai.busyElsewhere || saving}
-            onClick={ai.onSuggest}
-          />
+          <div className="flex flex-col gap-1">
+            <AiSuggestButton
+              loading={ai.loading}
+              configured={aiGradingConfigured}
+              disabled={ai.busyElsewhere || saving || !aiGradingConfigured}
+              onClick={ai.onSuggest}
+            />
+            {!aiGradingConfigured ? (
+              <p className="text-[11px] text-muted-foreground">
+                AI grading is not configured.
+              </p>
+            ) : null}
+          </div>
         )}
         <div className="ml-auto flex items-center gap-3">
           {dirty && marksValid && !saving && (
@@ -2573,10 +2602,12 @@ function Burst() {
 
 function AiSuggestButton({
   loading,
+  configured,
   disabled,
   onClick,
 }: {
   loading: boolean;
+  configured: boolean;
   disabled: boolean;
   onClick: () => void;
 }) {
@@ -2587,8 +2618,9 @@ function AiSuggestButton({
       type="button"
       disabled={disabled}
       aria-busy={loading}
+      title={configured ? undefined : "AI grading is not configured."}
       onClick={() => {
-        if (!loading) onClick();
+        if (!loading && configured) onClick();
       }}
       className={cn(
         "group relative isolate inline-flex h-10 items-center gap-2 overflow-hidden rounded-full border border-border/60 bg-background/70 px-4 text-sm cursor-pointer font-semibold shadow-sm backdrop-blur-md transition-all duration-300",

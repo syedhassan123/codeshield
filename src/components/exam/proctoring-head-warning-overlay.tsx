@@ -26,14 +26,14 @@ export function ProctoringHeadWarningOverlay({
 
   return (
     <div
-      className="fixed inset-0 z-[45] flex items-center justify-center p-4 pointer-events-none"
+      className="fixed inset-0 z-[45] flex items-center justify-center p-3 sm:p-4 pointer-events-none"
       aria-hidden={false}
     >
       <div
         role="alert"
         aria-live="assertive"
         className={cn(
-          "pointer-events-auto w-full max-w-md rounded-2xl border-2 shadow-elevated px-6 py-5 text-center transition-opacity duration-200",
+          "pointer-events-auto w-full max-w-[min(28rem,calc(100vw-1.5rem))] rounded-2xl border-2 shadow-elevated px-4 py-4 sm:px-6 sm:py-5 text-center transition-opacity duration-200 break-words",
           level >= 2
             ? "border-amber-500 bg-amber-50 dark:bg-amber-950/90"
             : "border-amber-400 bg-amber-50/95 dark:bg-amber-950/85",

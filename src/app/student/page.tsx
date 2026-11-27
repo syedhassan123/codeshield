@@ -40,6 +40,8 @@ function attemptStatusVariant(
   }
 }
 
+export const dynamic = "force-dynamic";
+
 export default async function StudentDashboardPage() {
   const session = await requirePageRole(["student"]);
   const first = session.user.name?.split(" ")[0] || "there";

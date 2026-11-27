@@ -51,6 +51,17 @@ const InterviewSchema = new Schema(
       type: String,
       default: null,
     },
+    /** Interviewer-facing prompts shown in the live room (per interview). */
+    questionGuide: {
+      type: [String],
+      default: [],
+    },
+    /** Private session notes for the assigned interviewer (never shown to candidate). */
+    interviewerSessionNotes: {
+      type: String,
+      default: "",
+      maxlength: 5000,
+    },
   },
   { timestamps: true },
 );

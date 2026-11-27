@@ -97,13 +97,20 @@ export function WorkspaceSearch({
           }}
           placeholder={PLACEHOLDERS[role] ?? "Search..."}
           aria-label="Search workspace"
-          aria-expanded={open}
+          role="combobox"
+          aria-autocomplete="list"
+          aria-controls="workspace-search-results"
+          aria-expanded={open && (loading || results.length > 0 || tooShort)}
           className="bg-transparent outline-none text-sm flex-1 min-w-0 placeholder:text-muted-foreground focus-visible:ring-0"
         />
       </div>
 
       {open && (
-        <div className="absolute left-0 right-0 mt-2 max-h-[420px] overflow-y-auto rounded-xl border border-border bg-card shadow-elevated z-40">
+        <div
+          id="workspace-search-results"
+          role="listbox"
+          className="absolute left-0 right-0 z-40 mt-2 max-h-[min(420px,60dvh)] overflow-y-auto rounded-xl border border-border bg-card shadow-elevated"
+        >
           {tooShort ? (
             <div className="px-4 py-6 text-sm text-muted-foreground text-center">
               Type at least 2 characters.

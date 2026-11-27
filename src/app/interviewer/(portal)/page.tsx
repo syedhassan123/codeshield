@@ -8,6 +8,8 @@ import { interviewerInterviewHref } from "@/lib/interviewer/lifecycle";
 import { getInterviewerDashboardMetrics } from "@/lib/interviewer/queries";
 import { requirePageRole } from "@/lib/safe-auth";
 
+export const dynamic = "force-dynamic";
+
 export default async function InterviewerDashboardPage() {
   const session = await requirePageRole(["interviewer"]);
   const first = session.user.name?.split(" ")[0] || "there";

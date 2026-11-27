@@ -8,6 +8,8 @@ import {
 import { requirePageRole } from "@/lib/safe-auth";
 import { AdminInterviewsClient } from "@/components/admin/admin-interviews-client";
 
+export const dynamic = "force-dynamic";
+
 export default async function AdminInterviewsPage() {
   await requirePageRole(["admin"]);
   await connectDB();

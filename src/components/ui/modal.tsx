@@ -21,7 +21,7 @@ export function Modal({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 flex items-end justify-center p-3 sm:items-center sm:p-4">
       <button
         type="button"
         aria-label="Close overlay"
@@ -30,7 +30,7 @@ export function Modal({
       />
       <div
         className={cn(
-          "relative w-full max-w-2xl max-h-[90vh] overflow-y-auto card-soft shadow-elevated p-6",
+          "relative w-full max-w-2xl max-h-[min(90dvh,90vh)] overflow-y-auto card-soft shadow-elevated p-4 sm:p-6 min-w-0",
           className,
         )}
       >
@@ -44,7 +44,8 @@ export function Modal({
           <button
             type="button"
             onClick={onClose}
-            className="w-9 h-9 rounded-lg hover:bg-muted flex items-center justify-center"
+            className="w-11 h-11 rounded-lg hover:bg-muted flex items-center justify-center shrink-0"
+            aria-label="Close dialog"
           >
             <X className="w-4 h-4" />
           </button>

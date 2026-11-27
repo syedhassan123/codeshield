@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import {
@@ -8,6 +8,7 @@ import {
   deleteAssessmentAction,
   setAssessmentStatusAction,
 } from "@/lib/actions/assessments";
+import { archiveAssessmentAction } from "@/lib/actions/admin-data";
 import {
   displayDifficulty,
   displayStatus,
@@ -58,6 +59,11 @@ export function AssessmentsManagerClient({
   const [form, setForm] = useState(emptyForm);
   const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
+  const [archiveId, setArchiveId] = useState<string | null>(null);
+
+  useEffect(() => {
+    setAssessments(initialAssessments);
+  }, [initialAssessments]);
 
   const filtered = useMemo(() => {
     if (typeFilter === "all") return assessments;
@@ -104,7 +110,7 @@ export function AssessmentsManagerClient({
   };
 
   const remove = (id: string) => {
-    if (!confirm("Delete this assessment?")) return;
+    if (!confirm("Delete this assessment? Assessments with attempts cannot be deleted.")) return;
     startTransition(async () => {
       const result = await deleteAssessmentAction(id);
       if ("error" in result && result.error) {
@@ -112,6 +118,23 @@ export function AssessmentsManagerClient({
         return;
       }
       setAssessments((prev) => prev.filter((a) => a.id !== id));
+    });
+  };
+
+  const archive = () => {
+    if (!archiveId) return;
+    startTransition(async () => {
+      const result = await archiveAssessmentAction(archiveId);
+      if ("error" in result && result.error) {
+        alert(result.error);
+        return;
+      }
+      setAssessments((prev) =>
+        prev.map((item) =>
+          item.id === archiveId ? { ...item, status: "draft" } : item,
+        ),
+      );
+      setArchiveId(null);
     });
   };
 
@@ -187,6 +210,16 @@ export function AssessmentsManagerClient({
                     >
                       {a.status === "published" ? "Unpublish" : "Publish"}
                     </Button>
+                    {a.status !== "draft" ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={pending}
+                        onClick={() => setArchiveId(a.id)}
+                      >
+                        Archive
+                      </Button>
+                    ) : null}
                     <Link
                       href={`/admin/assessments/${a.id}`}
                       className="w-8 h-8 rounded-lg hover:bg-muted flex items-center justify-center"
@@ -378,6 +411,22 @@ export function AssessmentsManagerClient({
               {pending ? "Creating…" : "Create assessment"}
             </Button>
           </div>
+        </div>
+      </Modal>
+
+      <Modal
+        open={Boolean(archiveId)}
+        onClose={() => setArchiveId(null)}
+        title="Archive this assessment?"
+        description="The assessment returns to draft and is hidden from students. Existing attempts and results stay intact. This is not a delete."
+      >
+        <div className="flex justify-end gap-2">
+          <Button variant="outline" onClick={() => setArchiveId(null)} disabled={pending}>
+            Cancel
+          </Button>
+          <Button onClick={archive} disabled={pending}>
+            {pending ? "Archiving…" : "Archive"}
+          </Button>
         </div>
       </Modal>
     </div>

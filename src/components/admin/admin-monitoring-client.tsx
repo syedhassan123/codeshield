@@ -131,7 +131,7 @@ export function AdminMonitoringClient() {
         <StatCard label="Violations" value={summary.violations} tone="danger" />
       </div>
 
-      <h3 className="font-display font-bold mb-3">Live Webcam Feeds</h3>
+      <h3 className="font-display font-bold mb-3">Active Proctoring Sessions</h3>
       <div className="flex gap-2 mb-4 text-xs font-semibold">
         <span className="px-2 py-1 rounded-lg bg-success-soft text-success">Safe</span>
         <span className="px-2 py-1 rounded-lg bg-warning-soft text-warning">Warning</span>

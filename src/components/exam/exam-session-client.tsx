@@ -496,9 +496,9 @@ export function ExamSessionClient({
     <div className="min-h-screen bg-background relative">
       <div className="absolute inset-0 grid-bg opacity-40 pointer-events-none" />
       <div className="relative border-b border-border bg-card/80 backdrop-blur sticky top-0 z-10">
-        <div className="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center gap-3 justify-between">
-          <div>
-            <h1 className="font-display font-bold text-lg leading-tight">
+        <div className="max-w-6xl mx-auto px-3 sm:px-4 py-3 flex flex-wrap items-center gap-3 justify-between min-w-0">
+          <div className="min-w-0 flex-1 basis-[min(100%,12rem)]">
+            <h1 className="font-display font-bold text-base sm:text-lg leading-tight break-words">
               {attempt.assessmentTitle}
             </h1>
             <p className="text-[11px] text-muted-foreground">
@@ -577,18 +577,18 @@ export function ExamSessionClient({
         )}
 
       {security.requireCamera && (
-        <div className="relative z-20 max-w-6xl mx-auto px-4 pt-2">
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="relative w-28 h-20 rounded-lg overflow-hidden border border-border bg-black shrink-0">
+        <div className="relative z-20 mx-auto max-w-6xl px-3 pt-2 sm:px-4">
+          <div className="flex flex-wrap items-start gap-3 min-w-0 md:items-center">
+            <div className="fixed bottom-3 right-3 z-20 w-[7.5rem] overflow-hidden rounded-lg border border-border bg-black shadow-elevated md:static md:w-28 md:shadow-none">
               <video
                 ref={videoRef}
-                className="w-full h-full object-cover"
+                className="h-[4.5rem] w-full object-cover md:h-20"
                 muted
                 playsInline
                 autoPlay
               />
             </div>
-            <div className="text-xs space-y-1">
+            <div className="min-w-0 basis-full space-y-1 text-xs md:basis-auto">
               <p className="font-semibold">
                 Camera:{" "}
                 {cameraActive
@@ -706,12 +706,47 @@ export function ExamSessionClient({
         </div>
       )}
 
-      <div className="relative max-w-6xl mx-auto p-4 md:p-6 grid lg:grid-cols-[220px_1fr] gap-4">
-        <aside className="card-soft p-4 h-fit">
+      <div className="relative mx-auto grid max-w-6xl gap-4 p-3 sm:p-4 md:p-6 lg:grid-cols-[220px_1fr]">
+        <details className="card-soft group h-fit p-4 lg:hidden">
+          <summary className="cursor-pointer list-none text-[11px] font-semibold uppercase tracking-wider text-muted-foreground mb-0 [&::-webkit-details-marker]:hidden">
+            <span className="flex items-center justify-between gap-2">
+              Questions ({index + 1}/{questions.length})
+              <span className="text-primary normal-case">Show grid</span>
+            </span>
+          </summary>
+          <div className="mt-3 grid grid-cols-5 gap-2 sm:grid-cols-8">
+            {questions.map((q, i) => {
+              const a = answers[q.id];
+              const done =
+                q.type === "mcq"
+                  ? Boolean(a?.selectedOptionKey)
+                  : Boolean(a?.textAnswer?.trim());
+              return (
+                <button
+                  key={`m-${q.id}`}
+                  type="button"
+                  onClick={() => setIndex(i)}
+                  className={cn(
+                    "h-10 rounded-lg text-xs font-bold border transition",
+                    i === index
+                      ? "bg-primary text-primary-foreground border-primary"
+                      : done
+                        ? "bg-primary-soft text-primary border-primary/30"
+                        : "bg-background text-muted-foreground border-border hover:border-primary",
+                  )}
+                >
+                  {i + 1}
+                </button>
+              );
+            })}
+          </div>
+        </details>
+
+        <aside className="card-soft hidden h-fit p-4 lg:block">
           <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold mb-3">
             Questions
           </p>
-          <div className="grid grid-cols-5 lg:grid-cols-4 gap-2">
+          <div className="grid grid-cols-4 gap-2">
             {questions.map((q, i) => {
               const a = answers[q.id];
               const done =
@@ -739,15 +774,15 @@ export function ExamSessionClient({
           </div>
         </aside>
 
-        <main className="card-soft p-5 md:p-7">
-          <div className="flex items-center justify-between gap-3 mb-4">
+        <main className="card-soft min-w-0 p-4 sm:p-5 md:p-7">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-semibold px-2 py-1 rounded-lg bg-primary-soft text-primary">
               {displayType(current.type)} · {current.points} marks
             </span>
-            <span className="text-xs text-muted-foreground">{current.code}</span>
+            <span className="min-w-0 text-xs text-muted-foreground break-all">{current.code}</span>
           </div>
 
-          <h2 className="font-display font-bold text-xl mb-5 whitespace-pre-wrap">
+          <h2 className="font-display font-bold text-lg sm:text-xl mb-5 whitespace-pre-wrap break-words">
             {current.prompt}
           </h2>
 
@@ -764,7 +799,7 @@ export function ExamSessionClient({
                       updateAnswer({ selectedOptionKey: opt.key })
                     }
                     className={cn(
-                      "w-full text-left rounded-xl border px-4 py-3 transition",
+                      "w-full min-h-11 text-left rounded-xl border px-4 py-3 transition break-words",
                       selected
                         ? "border-primary bg-primary-soft"
                         : "border-border hover:border-primary/50",
@@ -803,7 +838,7 @@ export function ExamSessionClient({
             <p className="mt-4 text-sm text-danger font-medium">{error}</p>
           )}
 
-          <div className="mt-8 flex items-center justify-between gap-3">
+          <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
             <Button
               variant="outline"
               disabled={index === 0}

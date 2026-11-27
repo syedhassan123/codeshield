@@ -17,6 +17,7 @@ import {
 } from "@/lib/validators/assessment";
 import { nextSequence } from "@/models/Counter";
 import { Assessment } from "@/models/Assessment";
+import { Attempt } from "@/models/Attempt";
 import { Question } from "@/models/Question";
 import {
   QUESTION_TYPE_MISMATCH_ERROR,
@@ -419,8 +420,18 @@ export async function deleteAssessmentAction(id: string) {
     );
     if (!doc) throw new ActionError("Assessment not found.");
 
+    const attemptCount = await Attempt.countDocuments({
+      assessmentId: doc._id,
+    });
+    if (attemptCount > 0) {
+      throw new ActionError(
+        `Cannot delete: ${attemptCount} attempt(s) exist. Archive the assessment instead.`,
+      );
+    }
+
     await op.runMongo("deleting assessment", () => doc.deleteOne());
     revalidatePath("/admin/assessments");
+    revalidatePath("/admin");
     revalidatePath("/student/assessments");
     revalidatePath("/student");
     op.success({ code: doc.code });

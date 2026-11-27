@@ -1,13 +1,18 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
-import { CalendarPlus, Pencil, Play, XCircle } from "lucide-react";
+import { useEffect, useMemo, useState, useTransition } from "react";
+import { CalendarPlus, Pencil, Play, Trash2, XCircle } from "lucide-react";
 import { getInterviewRecordingPlaybackAction } from "@/lib/actions/interview-recording";
 import {
   cancelInterviewAction,
   createInterviewAction,
   updateInterviewAction,
 } from "@/lib/actions/interviews-admin";
+import {
+  deleteScheduledInterviewAdminAction,
+  resetInterviewEvaluationAdminAction,
+} from "@/lib/actions/admin-data";
+import { DEFAULT_INTERVIEW_QUESTION_GUIDES } from "@/lib/interview/default-question-guides";
 import type {
   AdminInterviewerPanelItem,
   AssignableUser,
@@ -29,6 +34,7 @@ const emptyForm = {
   scheduledAt: "",
   durationMin: 60,
   meetingUrl: "",
+  questionGuideText: "",
 };
 
 export function AdminInterviewsClient({
@@ -50,6 +56,12 @@ export function AdminInterviewsClient({
   const [pending, startTransition] = useTransition();
   const [playbackUrl, setPlaybackUrl] = useState("");
   const [playbackOpen, setPlaybackOpen] = useState(false);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [resetEvalId, setResetEvalId] = useState<string | null>(null);
+
+  useEffect(() => {
+    setInterviews(initialInterviews);
+  }, [initialInterviews]);
 
   const editing = useMemo(
     () => interviews.find((item) => item.id === editId) ?? null,
@@ -73,6 +85,7 @@ export function AdminInterviewsClient({
       scheduledAt: item.scheduledAtInput,
       durationMin: item.durationMin,
       meetingUrl: item.meetingUrl ?? "",
+      questionGuideText: (item.questionGuide ?? []).join("\n"),
     });
     setError("");
     setOpen(true);
@@ -84,10 +97,20 @@ export function AdminInterviewsClient({
       const payload = {
         ...form,
         meetingUrl: form.meetingUrl || null,
+        questionGuide: form.questionGuideText,
       };
 
       const result = editId
-        ? await updateInterviewAction({ interviewId: editId, ...payload })
+        ? await updateInterviewAction(
+            editing?.status === "completed"
+              ? {
+                  interviewId: editId,
+                  title: form.title,
+                  meetingUrl: form.meetingUrl || null,
+                  questionGuide: form.questionGuideText,
+                }
+              : { interviewId: editId, ...payload },
+          )
         : await createInterviewAction(payload);
 
       if ("error" in result && result.error) {
@@ -210,14 +233,33 @@ export function AdminInterviewsClient({
                       variant="outline"
                       className="mr-2"
                       onClick={() => openEdit(item)}
-                      disabled={
-                        pending ||
-                        item.status === "cancelled" ||
-                        item.status === "completed"
-                      }
+                      disabled={pending || item.status === "cancelled"}
                     >
                       <Pencil className="w-3.5 h-3.5" />
                     </Button>
+                    {(item.status === "scheduled" || item.status === "cancelled") &&
+                    !item.hasEvaluation ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="mr-2 border-danger/40 text-danger"
+                        disabled={pending}
+                        onClick={() => setDeleteId(item.id)}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </Button>
+                    ) : null}
+                    {item.hasEvaluation ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="mr-2 border-danger/40 text-danger"
+                        disabled={pending}
+                        onClick={() => setResetEvalId(item.id)}
+                      >
+                        Reset evaluation
+                      </Button>
+                    ) : null}
                     <Button
                       size="sm"
                       variant="outline"
@@ -382,6 +424,46 @@ export function AdminInterviewsClient({
           </div>
 
           <div className="grid gap-2">
+            <Label htmlFor="questionGuideText">
+              Interview question guide (one per line)
+            </Label>
+            <p className="text-[11px] text-muted-foreground">
+              {form.questionGuideText.trim()
+                ? "Saved with this interview. The live room does not use a shared fallback."
+                : "No interview questions are assigned yet. Add lines below or apply the type defaults, then save."}
+            </p>
+            <textarea
+              id="questionGuideText"
+              className="min-h-[120px] w-full rounded-xl border border-border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-primary/30"
+              value={form.questionGuideText}
+              onChange={(e) =>
+                setForm((prev) => ({
+                  ...prev,
+                  questionGuideText: e.target.value,
+                }))
+              }
+              disabled={pending}
+              placeholder="One question per line."
+            />
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={pending}
+              onClick={() =>
+                setForm((prev) => ({
+                  ...prev,
+                  questionGuideText: DEFAULT_INTERVIEW_QUESTION_GUIDES[
+                    prev.type
+                  ].join("\n"),
+                }))
+              }
+            >
+              Apply type defaults
+            </Button>
+          </div>
+
+          <div className="grid gap-2">
             <Label htmlFor="meetingUrl">Meeting URL (optional)</Label>
             <Input
               id="meetingUrl"
@@ -425,6 +507,74 @@ export function AdminInterviewsClient({
         ) : (
           <p className="text-sm text-muted-foreground">Recording is not available.</p>
         )}
+      </Modal>
+
+      <Modal
+        open={Boolean(deleteId)}
+        onClose={() => setDeleteId(null)}
+        title="Delete this interview?"
+        description="Only scheduled or cancelled interviews without an evaluation can be deleted. This removes the interview record."
+      >
+        <div className="flex justify-end gap-2">
+          <Button variant="outline" onClick={() => setDeleteId(null)} disabled={pending}>
+            Cancel
+          </Button>
+          <Button
+            className="bg-danger text-white"
+            style={{ backgroundImage: "none" }}
+            disabled={pending}
+            onClick={() => {
+              if (!deleteId) return;
+              startTransition(async () => {
+                const result = await deleteScheduledInterviewAdminAction(deleteId);
+                if ("error" in result && result.error) {
+                  setError(result.error);
+                  return;
+                }
+                setInterviews((prev) => prev.filter((row) => row.id !== deleteId));
+                setDeleteId(null);
+              });
+            }}
+          >
+            {pending ? "Deleting…" : "Delete interview"}
+          </Button>
+        </div>
+      </Modal>
+
+      <Modal
+        open={Boolean(resetEvalId)}
+        onClose={() => setResetEvalId(null)}
+        title="Reset this evaluation?"
+        description="The submitted score and evaluation notes are removed. The interview stays. The assigned interviewer can submit a new evaluation."
+      >
+        <div className="flex justify-end gap-2">
+          <Button variant="outline" onClick={() => setResetEvalId(null)} disabled={pending}>
+            Cancel
+          </Button>
+          <Button
+            className="bg-danger text-white"
+            style={{ backgroundImage: "none" }}
+            disabled={pending}
+            onClick={() => {
+              if (!resetEvalId) return;
+              startTransition(async () => {
+                const result = await resetInterviewEvaluationAdminAction(resetEvalId);
+                if ("error" in result && result.error) {
+                  setError(result.error);
+                  return;
+                }
+                setInterviews((prev) =>
+                  prev.map((row) =>
+                    row.id === resetEvalId ? { ...row, hasEvaluation: false } : row,
+                  ),
+                );
+                setResetEvalId(null);
+              });
+            }}
+          >
+            {pending ? "Resetting…" : "Reset evaluation"}
+          </Button>
+        </div>
       </Modal>
     </div>
   );

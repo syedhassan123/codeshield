@@ -1,15 +1,17 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { AdminProctoringReview } from "@/components/admin/admin-proctoring-review";
 import {
   listAdminAttemptFilterOptionsAction,
   listAdminAttemptsAction,
 } from "@/lib/actions/grading";
+import { deleteAttemptAdminAction } from "@/lib/actions/admin-data";
 import { displayType } from "@/lib/serializers";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Modal } from "@/components/ui/modal";
 import { PageHeader } from "@/components/ui/page-header";
 import { cn } from "@/lib/utils";
 
@@ -40,7 +42,12 @@ type AttemptRow = {
 
 type FilterOption = { id: string; title?: string; name?: string; email?: string };
 
-export function AdminResultsClient() {
+export function AdminResultsClient({
+  listRevision = 0,
+}: {
+  /** Changes on each server render so a fresh navigation refetches MongoDB. */
+  listRevision?: number;
+}) {
   const [rows, setRows] = useState<AttemptRow[]>([]);
   const [assessments, setAssessments] = useState<FilterOption[]>([]);
   const [students, setStudents] = useState<FilterOption[]>([]);
@@ -55,12 +62,21 @@ export function AdminResultsClient() {
   const [error, setError] = useState("");
   const [loaded, setLoaded] = useState(false);
   const [pending, startTransition] = useTransition();
+  const [deletePending, startDelete] = useTransition();
+  const [deleteAttemptId, setDeleteAttemptId] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState("");
   const [applied, setApplied] = useState({
     assessmentId: "all",
     studentId: "all",
     status: "all",
     search: "",
   });
+
+  // console.log("Results: ",rows)
+
+  const pageRef = useRef(page);
+  pageRef.current = page;
+  const loadRef = useRef<(nextPage?: number) => void>(() => undefined);
 
   const load = (nextPage = page) => {
     const nextApplied = { assessmentId, studentId, status, search };
@@ -89,6 +105,14 @@ export function AdminResultsClient() {
         return;
       }
       if ("attempts" in result) {
+        if (
+          result.attempts.length === 0 &&
+          nextPage > result.pageCount &&
+          result.pageCount >= 1
+        ) {
+          load(result.pageCount);
+          return;
+        }
         setRows(result.attempts);
         setPage(result.page);
         setPageCount(result.pageCount);
@@ -98,6 +122,29 @@ export function AdminResultsClient() {
     });
   };
 
+  loadRef.current = load;
+
+  const confirmDeleteAttempt = () => {
+    if (!deleteAttemptId) return;
+    const attemptId = deleteAttemptId;
+    const nextPage = rows.length === 1 && page > 1 ? page - 1 : page;
+    setDeleteError("");
+    startDelete(async () => {
+      const result = await deleteAttemptAdminAction(attemptId);
+      if ("error" in result && result.error) {
+        setDeleteError(result.error);
+        return;
+      }
+      setDeleteAttemptId(null);
+      if (nextPage !== page) {
+        load(nextPage);
+        return;
+      }
+      setRows((current) => current.filter((row) => row.id !== attemptId));
+      setTotal((count) => Math.max(0, count - 1));
+      load(nextPage);
+    });
+  };
 
   useEffect(() => {
     startTransition(async () => {
@@ -106,9 +153,24 @@ export function AdminResultsClient() {
         setAssessments(opts.assessments);
         setStudents(opts.students);
       }
-      load(1);
+      loadRef.current(1);
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [listRevision]);
+
+  useEffect(() => {
+    const refresh = () => loadRef.current(pageRef.current);
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) refresh();
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
+    window.addEventListener("pageshow", onPageShow);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.removeEventListener("pageshow", onPageShow);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, []);
 
   return (
@@ -232,8 +294,8 @@ export function AdminResultsClient() {
         Newest attempts first. Risk on a row is that attempt only. Platform order and totals are in the review queue above.
       </p>
 
-      <div className="card-soft overflow-x-auto">
-        <table className="w-full text-sm">
+      <div className="card-soft -mx-1 overflow-x-auto px-1 sm:mx-0 sm:px-0">
+        <table className="w-full min-w-[720px] text-sm">
           <thead>
             <tr className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold border-b border-border">
               <th className="text-left py-3 px-4">Student</th>
@@ -336,9 +398,24 @@ export function AdminResultsClient() {
                     : "—"}
                 </td>
                 <td className="py-3 px-4">
-                  <Button asChild size="sm" variant="outline">
-                    <Link href={`/admin/results/${r.id}`}>View</Link>
-                  </Button>
+                  <div className="flex flex-wrap gap-2">
+                    <Button asChild size="sm" variant="outline">
+                      <Link href={`/admin/results/${r.id}`}>View</Link>
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="border-danger/40 text-danger"
+                      disabled={deletePending}
+                      onClick={() => {
+                        setDeleteError("");
+                        setDeleteAttemptId(r.id);
+                      }}
+                    >
+                      Delete Attempt
+                    </Button>
+                  </div>
                 </td>
               </tr>
             ))}
@@ -397,6 +474,41 @@ export function AdminResultsClient() {
           </Button>
         </div>
       </div>
+
+      <Modal
+        open={deleteAttemptId != null}
+        onClose={() => {
+          if (deletePending) return;
+          setDeleteAttemptId(null);
+          setDeleteError("");
+        }}
+        title="Delete this attempt?"
+        description="This will permanently remove the attempt and related working records. This action cannot be undone. If an issued certificate exists, revoke it before deleting this attempt."
+      >
+        {deleteError ? (
+          <p className="mb-4 text-sm font-semibold text-danger">{deleteError}</p>
+        ) : null}
+        <div className="flex justify-end gap-2">
+          <Button
+            variant="outline"
+            disabled={deletePending}
+            onClick={() => {
+              setDeleteAttemptId(null);
+              setDeleteError("");
+            }}
+          >
+            Cancel
+          </Button>
+          <Button
+            className="bg-danger text-white"
+            style={{ backgroundImage: "none" }}
+            disabled={deletePending}
+            onClick={confirmDeleteAttempt}
+          >
+            {deletePending ? "Deleting…" : "Delete Attempt"}
+          </Button>
+        </div>
+      </Modal>
     </div>
   );
 }

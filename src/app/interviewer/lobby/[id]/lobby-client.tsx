@@ -129,10 +129,10 @@ export function InterviewLobbyClient({
     (typeof navigator === "undefined" || navigator.onLine);
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-6 bg-background relative">
+    <div className="relative flex min-h-dvh min-h-screen items-center justify-center bg-background p-4 sm:p-6">
       <div className="absolute inset-0 grid-bg opacity-50 pointer-events-none" />
-      <div className="relative card-soft p-8 max-w-lg w-full shadow-elevated">
-        <h1 className="font-display font-bold text-2xl">Interview Lobby</h1>
+      <div className="relative card-soft w-full max-w-lg p-5 shadow-elevated sm:p-8">
+        <h1 className="font-display font-bold text-xl sm:text-2xl">Interview Lobby</h1>
         <p className="text-sm text-muted-foreground mt-2">
           Run final checks before joining the room
         </p>

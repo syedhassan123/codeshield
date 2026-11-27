@@ -1,4 +1,4 @@
-import { mkdir, writeFile, readFile, access } from "fs/promises";
+import { mkdir, writeFile, readFile, access, unlink } from "fs/promises";
 import path from "path";
 import { randomBytes } from "crypto";
 
@@ -23,6 +23,8 @@ export type StorageProvider = {
   ) => Promise<string>;
   /** Returns object size when present, else null. */
   headObject?: (key: string) => Promise<{ contentLength: number } | null>;
+  /** Removes a stored object. Missing objects are treated as already deleted. */
+  deleteObject: (key: string) => Promise<void>;
 };
 
 function recordingsRoot() {
@@ -58,6 +60,20 @@ function createLocalProvider(): StorageProvider {
         return null;
       }
     },
+    async deleteObject(key: string) {
+      const root = path.resolve(recordingsRoot());
+      const full = path.resolve(root, key);
+      const relative = path.relative(root, full);
+      if (!relative || relative.startsWith("..") || path.isAbsolute(relative)) {
+        throw new Error("Invalid recording key.");
+      }
+      try {
+        await unlink(full);
+      } catch (error) {
+        const code = (error as NodeJS.ErrnoException).code;
+        if (code !== "ENOENT") throw error;
+      }
+    },
   };
 }
 
@@ -67,6 +83,7 @@ async function createS3Provider(): Promise<StorageProvider> {
     PutObjectCommand,
     GetObjectCommand,
     HeadObjectCommand,
+    DeleteObjectCommand,
   } = await import("@aws-sdk/client-s3");
   const { getSignedUrl } = await import("@aws-sdk/s3-request-presigner");
 
@@ -126,6 +143,9 @@ async function createS3Provider(): Promise<StorageProvider> {
       } catch {
         return null;
       }
+    },
+    async deleteObject(key: string) {
+      await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
     },
   };
 }

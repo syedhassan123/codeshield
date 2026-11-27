@@ -37,6 +37,7 @@ export type SerializedAdminInterview = {
   meetingUrl: string | null;
   hasEvaluation: boolean;
   hasReadyRecording: boolean;
+  questionGuide: string[];
 };
 
 export type AdminInterviewerPanelItem = {
@@ -60,6 +61,7 @@ type InterviewLean = {
   durationMin: number;
   status: InterviewStatus;
   meetingUrl?: string | null;
+  questionGuide?: string[];
 };
 
 function toDatetimeLocalValue(date: Date) {
@@ -99,6 +101,7 @@ function serializeAdminInterview(
     meetingUrl: doc.meetingUrl ?? null,
     hasEvaluation,
     hasReadyRecording,
+    questionGuide: Array.isArray(doc.questionGuide) ? doc.questionGuide : [],
   };
 }
 

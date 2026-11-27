@@ -24,6 +24,7 @@ import {
   normalizeInterviewActionInput,
   updateInterviewSchema,
 } from "@/lib/validators/interview-admin";
+import { resolveQuestionGuideForCreate } from "@/lib/interview/default-question-guides";
 import { Interview } from "@/models/Interview";
 import { InterviewEvaluation } from "@/models/InterviewEvaluation";
 
@@ -76,6 +77,10 @@ export async function createInterviewAction(raw: unknown) {
       durationMin: input.durationMin,
       status: "scheduled",
       meetingUrl: input.meetingUrl,
+      questionGuide: resolveQuestionGuideForCreate(
+        input.type,
+        input.questionGuide,
+      ),
     });
 
     revalidateInterviewSurfaces();
@@ -132,6 +137,9 @@ export async function updateInterviewAction(raw: unknown) {
     if (input.type !== undefined) update.type = input.type;
     if (input.durationMin !== undefined) update.durationMin = input.durationMin;
     if (input.meetingUrl !== undefined) update.meetingUrl = input.meetingUrl;
+    if (input.questionGuide !== undefined) {
+      update.questionGuide = input.questionGuide;
+    }
 
     const reassignmentRequested =
       (input.candidateId !== undefined &&
