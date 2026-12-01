@@ -20,6 +20,11 @@ export type AssignableUser = {
   course: string;
 };
 
+export type AdminInterviewEvaluationSummary = {
+  score: number;
+  notes: string;
+};
+
 export type SerializedAdminInterview = {
   id: string;
   candidateId: string;
@@ -36,6 +41,7 @@ export type SerializedAdminInterview = {
   displayStatus: string;
   meetingUrl: string | null;
   hasEvaluation: boolean;
+  evaluation: AdminInterviewEvaluationSummary | null;
   hasReadyRecording: boolean;
   questionGuide: string[];
 };
@@ -71,7 +77,7 @@ function toDatetimeLocalValue(date: Date) {
 
 function serializeAdminInterview(
   doc: InterviewLean,
-  hasEvaluation = false,
+  evaluation: AdminInterviewEvaluationSummary | null = null,
   hasReadyRecording = false,
 ): SerializedAdminInterview {
   const candidate =
@@ -99,7 +105,8 @@ function serializeAdminInterview(
     status: doc.status,
     displayStatus: formatInterviewStatus(doc.status),
     meetingUrl: doc.meetingUrl ?? null,
-    hasEvaluation,
+    hasEvaluation: evaluation !== null,
+    evaluation,
     hasReadyRecording,
     questionGuide: Array.isArray(doc.questionGuide) ? doc.questionGuide : [],
   };
@@ -151,14 +158,23 @@ export async function listAdminInterviews(): Promise<SerializedAdminInterview[]>
     .lean<InterviewLean[]>();
 
   const ids = docs.map((doc) => doc._id);
-  const evaluationInterviewIds = new Set(
+  const evaluationByInterview = new Map(
     (
       await InterviewEvaluation.find({
         interviewId: { $in: ids },
       })
-        .select("interviewId")
-        .lean()
-    ).map((row) => row.interviewId.toString()),
+        .select("interviewId score notes")
+        .lean<
+          Array<{
+            interviewId: mongoose.Types.ObjectId;
+            score: number;
+            notes?: string;
+          }>
+        >()
+    ).map((row) => [
+      row.interviewId.toString(),
+      { score: row.score, notes: row.notes ?? "" },
+    ]),
   );
   const readyRecordingIds = new Set(
     (
@@ -174,7 +190,7 @@ export async function listAdminInterviews(): Promise<SerializedAdminInterview[]>
   return docs.map((doc) =>
     serializeAdminInterview(
       doc,
-      evaluationInterviewIds.has(doc._id.toString()),
+      evaluationByInterview.get(doc._id.toString()) ?? null,
       readyRecordingIds.has(doc._id.toString()),
     ),
   );
@@ -196,9 +212,14 @@ export async function getAdminInterview(
     return null;
   }
 
-  const hasEvaluation = Boolean(
-    await InterviewEvaluation.exists({ interviewId: doc._id }),
-  );
+  const evaluationDoc = await InterviewEvaluation.findOne({
+    interviewId: doc._id,
+  })
+    .select("score notes")
+    .lean<{ score: number; notes?: string } | null>();
+  const evaluation = evaluationDoc
+    ? { score: evaluationDoc.score, notes: evaluationDoc.notes ?? "" }
+    : null;
 
   const hasReadyRecording = Boolean(
     await InterviewRecording.exists({
@@ -207,7 +228,7 @@ export async function getAdminInterview(
     }),
   );
 
-  return serializeAdminInterview(doc, hasEvaluation, hasReadyRecording);
+  return serializeAdminInterview(doc, evaluation, hasReadyRecording);
 }
 
 export async function listAdminInterviewerPanel(): Promise<

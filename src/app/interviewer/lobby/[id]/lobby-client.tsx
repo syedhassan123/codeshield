@@ -38,6 +38,7 @@ export function InterviewLobbyClient({
   const [cameraDetail, setCameraDetail] = useState("Checking…");
   const [micDetail, setMicDetail] = useState("Checking…");
   const [networkDetail, setNetworkDetail] = useState("Checking…");
+  const [isOnline, setIsOnline] = useState<boolean | null>(null);
   const [error, setError] = useState("");
   const [checking, setChecking] = useState(false);
 
@@ -121,12 +122,23 @@ export function InterviewLobbyClient({
     return () => stopPreview();
   }, [runChecks, stopPreview]);
 
+  useEffect(() => {
+    const syncOnline = () => setIsOnline(navigator.onLine);
+    syncOnline();
+    window.addEventListener("online", syncOnline);
+    window.addEventListener("offline", syncOnline);
+    return () => {
+      window.removeEventListener("online", syncOnline);
+      window.removeEventListener("offline", syncOnline);
+    };
+  }, []);
+
   const canJoin =
     livekitConfigured &&
     cameraState === "ok" &&
     micState === "ok" &&
     !checking &&
-    (typeof navigator === "undefined" || navigator.onLine);
+    isOnline === true;
 
   return (
     <div className="relative flex min-h-dvh min-h-screen items-center justify-center bg-background p-4 sm:p-6">
@@ -181,9 +193,11 @@ export function InterviewLobbyClient({
               label: "Internet Check",
               value: networkDetail,
               state:
-                typeof navigator !== "undefined" && navigator.onLine
-                  ? ("ok" as const)
-                  : ("error" as const),
+                isOnline === null
+                  ? ("pending" as const)
+                  : isOnline
+                    ? ("ok" as const)
+                    : ("error" as const),
             },
           ].map((item) => (
             <div

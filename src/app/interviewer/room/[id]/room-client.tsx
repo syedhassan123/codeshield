@@ -443,17 +443,19 @@ export function InterviewRoomClient({
                 <div className="mb-2 flex items-center justify-between text-[11px] text-slate-400">
                   <span>Private session notes</span>
                   <span>
+                    {notes.length} / 5000
                     {notesState === "saving"
-                      ? "Saving…"
+                      ? " · Saving…"
                       : notesState === "saved"
-                        ? "Saved"
+                        ? " · Saved"
                         : notesState === "error"
-                          ? "Save failed"
+                          ? " · Save failed"
                           : ""}
                   </span>
                 </div>
                 <textarea
                   value={notes}
+                  maxLength={5000}
                   onChange={(e) => {
                     setNotesState("idle");
                     setNotes(e.target.value);

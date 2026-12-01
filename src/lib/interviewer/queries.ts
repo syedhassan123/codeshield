@@ -18,7 +18,6 @@ export type SerializedInterviewerCandidate = {
   name: string;
   initials: string;
   course: string;
-  linkedScorePercent: number | null;
   interviewCount: number;
 };
 
@@ -407,7 +406,6 @@ export async function listInterviewerCandidates(
     name: row.candidate.name,
     initials: initials(row.candidate.name),
     course: row.candidate.course || "—",
-    linkedScorePercent: null,
     interviewCount: row.interviewCount,
   }));
 }
@@ -450,7 +448,6 @@ export async function getInterviewerCandidate(
     name: candidate.name,
     initials: initials(candidate.name),
     course: candidate.course || "—",
-    linkedScorePercent: null,
     interviewCount,
   };
 }

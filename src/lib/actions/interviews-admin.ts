@@ -188,7 +188,7 @@ export async function updateInterviewAction(raw: unknown) {
     const updated = await Interview.findOneAndUpdate(
       { _id: input.interviewId, status: interview.status },
       { $set: update },
-      { new: true },
+      { returnDocument: "after" },
     ).lean();
 
     if (!updated) {
@@ -280,7 +280,7 @@ export async function cancelInterviewAction(raw: unknown) {
         status: { $in: ["scheduled", "in_progress"] },
       },
       { $set: { status: "cancelled" } },
-      { new: true },
+      { returnDocument: "after" },
     ).lean();
 
     if (!updated) {

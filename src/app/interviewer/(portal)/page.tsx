@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
+import { InterviewerGreeting } from "@/components/interviewer/interviewer-greeting";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatCard } from "@/components/ui/stat-card";
 import { Button } from "@/components/ui/button";
@@ -39,7 +40,7 @@ export default async function InterviewerDashboardPage() {
   return (
     <div>
       <PageHeader
-        title={`Good morning, ${first} 👋`}
+        title={<InterviewerGreeting name={first} />}
         description="Here's your interview schedule for today."
       />
 

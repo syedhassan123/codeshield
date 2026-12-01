@@ -203,7 +203,21 @@ export function AdminInterviewsClient({
                     {item.formattedDate} · {item.formattedTime}
                   </td>
                   <td className="py-3 px-2">{item.type}</td>
-                  <td className="py-3 px-2">{item.displayStatus}</td>
+                  <td className="py-3 px-2">
+                    <div>{item.displayStatus}</div>
+                    {item.evaluation ? (
+                      <div className="mt-1 max-w-[16rem] text-[11px] leading-snug text-muted-foreground">
+                        <div className="font-semibold text-foreground">Evaluation</div>
+                        <div>Score: {item.evaluation.score} / 100</div>
+                        <div className="break-words">
+                          Notes:{" "}
+                          {item.evaluation.notes.trim()
+                            ? item.evaluation.notes
+                            : "No notes"}
+                        </div>
+                      </div>
+                    ) : null}
+                  </td>
                   <td className="py-3 px-2 text-right whitespace-nowrap">
                     {item.hasReadyRecording ? (
                       <Button
@@ -463,6 +477,7 @@ export function AdminInterviewsClient({
             </Button>
           </div>
 
+          {/* Meeting URL is stored but unused. Live interviews join through the in-app lobby.
           <div className="grid gap-2">
             <Label htmlFor="meetingUrl">Meeting URL (optional)</Label>
             <Input
@@ -475,6 +490,7 @@ export function AdminInterviewsClient({
               placeholder="https://..."
             />
           </div>
+          */}
 
           {error && <p className="text-sm text-danger">{error}</p>}
 
@@ -565,7 +581,9 @@ export function AdminInterviewsClient({
                 }
                 setInterviews((prev) =>
                   prev.map((row) =>
-                    row.id === resetEvalId ? { ...row, hasEvaluation: false } : row,
+                    row.id === resetEvalId
+                      ? { ...row, hasEvaluation: false, evaluation: null }
+                      : row,
                   ),
                 );
                 setResetEvalId(null);

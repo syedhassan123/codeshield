@@ -37,7 +37,7 @@ export async function startOwnedInterview(
   const started = await Interview.findOneAndUpdate(
     { _id: interviewId, interviewerId, status: "scheduled" },
     { $set: { status: "in_progress" } },
-    { new: true },
+    { returnDocument: "after" },
   ).lean();
 
   if (started) {
@@ -72,7 +72,7 @@ export async function completeOwnedInterview(
   const completed = await Interview.findOneAndUpdate(
     { _id: interviewId, interviewerId, status: "in_progress" },
     { $set: { status: "completed" } },
-    { new: true },
+    { returnDocument: "after" },
   ).lean();
 
   if (completed) {

@@ -28,7 +28,7 @@ const features = [
   {
     icon: Video,
     title: "Live Interviews",
-    desc: "Split-screen interview room with notes, code pad and AI cues.",
+    desc: "Live video interviews with guided questions, interviewer notes, and evaluations.",
   },
   {
     icon: Lock,

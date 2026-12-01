@@ -93,11 +93,17 @@ export function EvaluationFormClient({ context }: { context: EvaluationFormConte
         </div>
 
         <div className="space-y-2">
-          <label className="text-sm font-semibold" htmlFor="notes">
-            Notes
-          </label>
+          <div className="flex items-center justify-between gap-3">
+            <label className="text-sm font-semibold" htmlFor="notes">
+              Notes
+            </label>
+            <span className="text-[11px] text-muted-foreground">
+              {notes.length} / 5000
+            </span>
+          </div>
           <textarea
             id="notes"
+            maxLength={5000}
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             disabled={readOnly || pending}

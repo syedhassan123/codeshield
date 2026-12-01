@@ -334,14 +334,14 @@ async function dbChecks() {
   const cancelledOnce = await Interview.findOneAndUpdate(
     { _id: cancelId, status: "scheduled" },
     { $set: { status: "cancelled" } },
-    { new: true },
+    { returnDocument: "after" },
   ).lean();
   assert(cancelledOnce?.status === "cancelled", "cancel soft-updates status");
 
   const cancelledTwice = await Interview.findOneAndUpdate(
     { _id: cancelId, status: { $in: ["scheduled", "in_progress"] } },
     { $set: { status: "cancelled" } },
-    { new: true },
+    { returnDocument: "after" },
   ).lean();
   assert(!cancelledTwice, "cancel idempotent when already cancelled");
 
@@ -383,7 +383,7 @@ async function dbChecks() {
   const staleResult = await Interview.findOneAndUpdate(
     { _id: staleTarget._id, status: "scheduled" },
     { $set: { title: "Should Not Apply" } },
-    { new: true },
+    { returnDocument: "after" },
   ).lean();
   if (staleResult?.title === "Should Not Apply") {
     staleUpdateApplied = true;

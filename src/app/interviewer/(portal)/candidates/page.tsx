@@ -47,11 +47,6 @@ export default async function InterviewerCandidatesPage() {
                 <div className="text-[11px] text-muted-foreground">
                   {candidate.course}
                 </div>
-                <div className="text-xs font-semibold mt-1">
-                  {candidate.linkedScorePercent == null
-                    ? "—"
-                    : `${candidate.linkedScorePercent} %`}
-                </div>
               </div>
             </div>
           ))}
