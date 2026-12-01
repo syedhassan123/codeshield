@@ -7,13 +7,27 @@ const { auth } = NextAuth(authConfig);
 /** Public surfaces (no Auth.js session required). */
 const publicPaths = ["/", "/forgot-password", "/verify-otp"];
 
+/**
+ * Anonymous access that must not use a broad prefix.
+ * `/verify` and `/verify/<serial>` are public certificate pages.
+ * `/verify-otp` and `/verify-face` stay on their existing auth rules.
+ * The reminder cron skips the session redirect only; the route still
+ * requires `Authorization: Bearer <CRON_SECRET>`.
+ */
+function isAnonymousAllowed(pathname: string) {
+  if (publicPaths.includes(pathname)) return true;
+  if (pathname === "/verify" || pathname.startsWith("/verify/")) return true;
+  if (pathname === "/api/cron/notification-reminders") return true;
+  return false;
+}
+
 export default auth((req) => {
   const { pathname } = req.nextUrl;
   const session = req.auth;
   const isLoggedIn = Boolean(session?.user);
   const role = session?.user?.role;
 
-  const isPublic = publicPaths.includes(pathname);
+  const isPublic = isAnonymousAllowed(pathname);
   const isApiAuth = pathname.startsWith("/api/auth");
 
   if (isApiAuth) {
