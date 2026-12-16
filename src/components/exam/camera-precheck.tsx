@@ -18,16 +18,20 @@ export type CameraPrecheckResult = {
 
 export function CameraPrecheck({
   attemptIdForEvents,
+  initialDeviceId,
   onConfirmed,
   onCancel,
 }: {
   /** Optional attempt id — usually empty before start; events logged after start separately. */
   attemptIdForEvents?: string | null;
+  /** Prefer the camera already chosen during identity verification. */
+  initialDeviceId?: string;
   onConfirmed: (result: CameraPrecheckResult) => void;
   onCancel: () => void;
 }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const initialDeviceIdRef = useRef(initialDeviceId);
   const [devices, setDevices] = useState<CameraDeviceOption[]>([]);
   const [deviceId, setDeviceId] = useState("");
   const [ready, setReady] = useState(false);
@@ -92,7 +96,7 @@ export function CameraPrecheck({
   );
 
   useEffect(() => {
-    void startPreview();
+    void startPreview(initialDeviceIdRef.current);
     return () => stop();
   }, [startPreview, stop]);
 

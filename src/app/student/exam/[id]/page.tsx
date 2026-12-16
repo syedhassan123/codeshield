@@ -7,7 +7,9 @@ import { findPublishedAssessmentForStudent } from "@/lib/exam/access";
 import { ensureAttemptNotExpired } from "@/lib/exam/finalize";
 import { requirePageRole } from "@/lib/safe-auth";
 import { serializeAssessment } from "@/lib/serializers";
+import { isCurrentIdentityEnrollment } from "@/lib/identity/status";
 import { Attempt } from "@/models/Attempt";
+import { User } from "@/models/User";
 import { ActionError } from "@/lib/auth-guards";
 
 export default async function ExamGatePage({
@@ -65,6 +67,10 @@ export default async function ExamGatePage({
     }).sort({ submittedAt: -1 }),
   );
 
+  const identityUser = await User.findById(session.user.id)
+    .select("role identityEnrollmentStatus faceIdentityVersion")
+    .lean();
+
   const payload = op.respond({
     assessment: serializeAssessment(doc, {
       questionCount: doc.questionIds?.length ?? 0,
@@ -78,6 +84,7 @@ export default async function ExamGatePage({
       assessment={payload.assessment}
       activeAttemptId={payload.activeAttemptId}
       latestResultAttemptId={payload.latestResultAttemptId}
+      identityEnrolled={isCurrentIdentityEnrollment(identityUser)}
     />
   );
 }

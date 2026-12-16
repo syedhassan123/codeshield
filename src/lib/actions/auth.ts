@@ -24,6 +24,14 @@ import {
   resetPasswordWithOtp,
   verifyRegistrationOtpByEmail,
 } from "@/lib/otp/service";
+import { recordIdentityAudit } from "@/lib/identity/audit";
+import {
+  FACE_IDENTITY_VERSION,
+  IDENTITY_COPY,
+  MAX_IDENTITY_IMAGE_BYTES,
+} from "@/lib/identity/constants";
+import { inspectEnrollmentImage } from "@/lib/identity/inspect";
+import { persistIdentityPhoto } from "@/lib/identity/persist";
 import { User } from "@/models/User";
 import type { UserRole } from "@/types/user";
 
@@ -72,6 +80,15 @@ function toAuthError(error: unknown) {
 function flowLog(tag: string, message: string) {
   if (!isVerboseDebugEnabled()) return;
   console.log(`[${tag}] ${message}`);
+}
+
+function isDuplicateKey(error: unknown) {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    (error as { code?: number }).code === 11000
+  );
 }
 
 export async function loginAction(
@@ -160,6 +177,21 @@ export async function registerAction(
     return { error: "Check your details and try again." };
   }
 
+  const consent = formData.get("identityConsent");
+  const photo = formData.get("profilePhoto");
+  if (consent !== "on" && consent !== "true") {
+    op.fail("identity_consent_missing");
+    return { error: IDENTITY_COPY.consentRequired };
+  }
+  if (!(photo instanceof File) || photo.size <= 0) {
+    op.fail("identity_photo_missing");
+    return { error: IDENTITY_COPY.missingPhoto };
+  }
+  if (photo.size > MAX_IDENTITY_IMAGE_BYTES) {
+    op.fail("identity_photo_too_large");
+    return { error: IDENTITY_COPY.oversized };
+  }
+
   flowLog("REGISTER", "Account creation started");
   debugLog("AUTH", "register_action_start", {
     email: maskEmail(parsed.data.email),
@@ -178,27 +210,59 @@ export async function registerAction(
       return { error: "An account with this email already exists." };
     }
 
+    const photoBytes = Buffer.from(await photo.arrayBuffer());
+    const inspected = await inspectEnrollmentImage(photoBytes);
+    if (!inspected.ok) {
+      op.fail("identity_enrollment_rejected");
+      return { error: inspected.message };
+    }
+
     const passwordHash = await bcrypt.hash(parsed.data.password, 12);
-    const created = await op.runMongo("create user", () =>
-      User.create({
-        email: parsed.data.email.toLowerCase(),
-        passwordHash,
-        name: parsed.data.name,
-        role: "student",
-        status: "active",
-        emailVerified: false,
-        avatar: parsed.data.name
-          .split(" ")
-          .map((p) => p[0])
-          .join("")
-          .slice(0, 2)
-          .toUpperCase(),
-      }),
-    );
+    let createdId = "";
+    try {
+      await persistIdentityPhoto({
+        jpeg: inspected.jpeg,
+        persist: async (storageKey) => {
+          const created = await op.runMongo("create user", () =>
+            User.create({
+              email: parsed.data.email.toLowerCase(),
+              passwordHash,
+              name: parsed.data.name,
+              role: "student",
+              status: "active",
+              emailVerified: false,
+              avatar: parsed.data.name
+                .split(" ")
+                .map((part) => part[0])
+                .join("")
+                .slice(0, 2)
+                .toUpperCase(),
+              profilePhotoStorageKey: storageKey,
+              faceIdentityTemplate: inspected.descriptor,
+              faceIdentityVersion: FACE_IDENTITY_VERSION,
+              identityEnrollmentStatus: "enrolled",
+            }),
+          );
+          createdId = created._id.toString();
+        },
+      });
+    } catch (error) {
+      if (isDuplicateKey(error)) {
+        op.fail("email already exists");
+        return { error: "An account with this email already exists." };
+      }
+      throw error;
+    }
 
     flowLog("REGISTER", "Account created");
 
-    await issueEmailOtp(created._id.toString(), "registration");
+    await recordIdentityAudit({
+      studentId: createdId,
+      type: "IDENTITY_ENROLLMENT_COMPLETED",
+      outcome: "enrolled",
+    }).catch(() => undefined);
+
+    await issueEmailOtp(createdId, "registration");
 
     flowLog("AUTH", "Registration session NOT created");
     flowLog("AUTH", "Redirecting to OTP verification");

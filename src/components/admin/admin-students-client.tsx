@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { UserPlus } from "lucide-react";
 import { listAdminStudentsAction } from "@/lib/actions/admin";
 import { deactivateStudentAction } from "@/lib/actions/admin-data";
+import { resetStudentIdentityAction } from "@/lib/actions/identity";
 import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,6 +20,7 @@ type StudentRow = {
   avgScore: number | null;
   violations: number;
   status: string;
+  identityEnrolled: boolean;
 };
 
 export function AdminStudentsClient({
@@ -36,6 +38,7 @@ export function AdminStudentsClient({
   const [loaded, setLoaded] = useState(false);
   const [pending, startTransition] = useTransition();
   const [deactivateId, setDeactivateId] = useState<string | null>(null);
+  const [resetId, setResetId] = useState<string | null>(null);
   const pageRef = useRef(page);
   pageRef.current = page;
   const loadRef = useRef<(nextPage?: number) => void>(() => undefined);
@@ -103,6 +106,23 @@ export function AdminStudentsClient({
     });
   };
 
+  const resetIdentity = () => {
+    if (!resetId) return;
+    startTransition(async () => {
+      const result = await resetStudentIdentityAction({ id: resetId });
+      if ("error" in result && result.error) {
+        setError(result.error);
+        return;
+      }
+      setRows((prev) =>
+        prev.map((row) =>
+          row.id === resetId ? { ...row, identityEnrolled: false } : row,
+        ),
+      );
+      setResetId(null);
+    });
+  };
+
   return (
     <div>
       <PageHeader
@@ -146,6 +166,7 @@ export function AdminStudentsClient({
               <th className="text-left py-3 px-4">Avg Score</th>
               <th className="text-left py-3 px-4">Violations</th>
               <th className="text-left py-3 px-4">Status</th>
+              <th className="text-left py-3 px-4">Identity enrolled</th>
               <th className="text-right py-3 px-4">Actions</th>
             </tr>
           </thead>
@@ -177,7 +198,21 @@ export function AdminStudentsClient({
                   {student.violations === 0 ? "Clean" : student.violations}
                 </td>
                 <td className="py-3 px-4 capitalize">{student.status}</td>
+                <td className="py-3 px-4">
+                  {student.identityEnrolled ? "Yes" : "No"}
+                </td>
                 <td className="py-3 px-4 text-right">
+                  <div className="flex justify-end gap-2">
+                    {student.identityEnrolled && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={pending}
+                        onClick={() => setResetId(student.id)}
+                      >
+                        Reset identity
+                      </Button>
+                    )}
                   {student.status === "suspended" ? (
                     <span className="text-xs text-muted-foreground">Deactivated</span>
                   ) : (
@@ -191,12 +226,13 @@ export function AdminStudentsClient({
                       Deactivate Student
                     </Button>
                   )}
+                  </div>
                 </td>
               </tr>
             ))}
             {!rows.length && (
               <tr>
-                <td colSpan={7} className="py-8 text-center text-muted-foreground">
+                <td colSpan={8} className="py-8 text-center text-muted-foreground">
                   {loaded ? "No students match your filters." : "Loading students…"}
                 </td>
               </tr>
@@ -250,6 +286,22 @@ export function AdminStudentsClient({
             onClick={deactivate}
           >
             {pending ? "Deactivating…" : "Deactivate Student"}
+          </Button>
+        </div>
+      </Modal>
+
+      <Modal
+        open={Boolean(resetId)}
+        onClose={() => setResetId(null)}
+        title="Reset identity enrollment?"
+        description="This removes the stored profile photo and face template. The student must enroll again before starting an assessment. It does not suspend the account or show the photo."
+      >
+        <div className="flex justify-end gap-2">
+          <Button variant="outline" onClick={() => setResetId(null)} disabled={pending}>
+            Cancel
+          </Button>
+          <Button disabled={pending} onClick={resetIdentity}>
+            {pending ? "Resetting…" : "Reset identity"}
           </Button>
         </div>
       </Modal>

@@ -206,3 +206,10 @@ export async function localRecordingFileExists(key: string) {
 export function mintLocalPlaybackToken() {
   return randomBytes(24).toString("hex");
 }
+
+/** Private student identity photo. Not a public URL and not an exam recording. */
+export function buildIdentityPhotoObjectKey() {
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+  const nonce = randomBytes(8).toString("hex");
+  return `identity/photos/${stamp}-${nonce}.jpg`;
+}

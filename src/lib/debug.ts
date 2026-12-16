@@ -61,7 +61,7 @@ type RequestLogContext = {
 const requestAls = new AsyncLocalStorage<RequestLogContext>();
 
 const SENSITIVE_KEY =
-  /pass(word)?|token|secret|authorization|cookie|mongo(db)?_?uri|api[_-]?key|private|credential|otp|hash|salt/i;
+  /pass(word)?|token|secret|authorization|cookie|mongo(db)?_?uri|api[_-]?key|private|credential|otp|hash|salt|embedding|faceIdentity|profilePhoto|imageBase64|biometric|faceTemplate|descriptor/i;
 
 const DIVIDER = "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━";
 

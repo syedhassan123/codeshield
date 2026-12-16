@@ -58,6 +58,32 @@ const UserSchema = new Schema(
       type: Date,
       default: null,
     },
+    /**
+     * Private storage key for the student reference photo.
+     * Hidden from default queries. Never a public URL.
+     */
+    profilePhotoStorageKey: {
+      type: String,
+      default: "",
+      select: false,
+    },
+    /**
+     * 128-d face identity descriptor for 1:1 verification.
+     * Hidden from default queries. Not an age, gender, or emotion score.
+     */
+    faceIdentityTemplate: {
+      type: [Number],
+      select: false,
+    },
+    faceIdentityVersion: {
+      type: String,
+      default: "",
+    },
+    identityEnrollmentStatus: {
+      type: String,
+      enum: ["none", "enrolled"],
+      default: "none",
+    },
   },
   {
     timestamps: true,
@@ -74,7 +100,9 @@ function getUserModel(): Model<UserDocument> {
     // Hot-reload can keep a stale schema without newer fields.
     if (
       !cached.schema.path("otpLoginVerifiedAt") ||
-      !cached.schema.path("emailVerified")
+      !cached.schema.path("emailVerified") ||
+      !cached.schema.path("identityEnrollmentStatus") ||
+      !cached.schema.path("faceIdentityTemplate")
     ) {
       mongoose.deleteModel("User");
     } else {

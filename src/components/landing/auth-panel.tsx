@@ -10,6 +10,10 @@ import {
   type AuthActionState,
 } from "@/lib/actions/auth";
 import type { UserRole } from "@/types/user";
+import {
+  IdentityNotice,
+  IdentityPhotoPicker,
+} from "@/components/identity/identity-photo-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -134,6 +138,25 @@ export function AuthPanel({
             </button>
           </div>
         </div>
+
+        {mode === "signup" && (
+          <div className="space-y-3">
+            <IdentityPhotoPicker inputName="profilePhoto" />
+            <IdentityNotice />
+            <label className="flex items-start gap-2 text-xs text-muted-foreground">
+              <input
+                type="checkbox"
+                name="identityConsent"
+                required
+                className="mt-0.5 rounded border-border"
+              />
+              <span>
+                I understand this photo is used for pre-exam identity
+                verification.
+              </span>
+            </label>
+          </div>
+        )}
 
         {mode === "signin" && (
           <label className="flex items-center gap-2 text-xs text-muted-foreground">

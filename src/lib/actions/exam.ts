@@ -24,6 +24,7 @@ import { Attempt } from "@/models/Attempt";
 import { CodingSubmission } from "@/models/CodingSubmission";
 import { Question } from "@/models/Question";
 import { Result } from "@/models/Result";
+import { consumeIdentityVerification } from "@/lib/identity/verification-record";
 import { normalizeAssessmentSecurity } from "@/types/assessment-security";
 
 const saveAnswerSchema = z.object({
@@ -78,6 +79,12 @@ export async function startExamAction(assessmentIdOrCode: string) {
         });
       }
     }
+
+    // New attempts only. An in-progress attempt already passed this gate.
+    await consumeIdentityVerification({
+      studentId: session.user.id,
+      assessmentId: assessment._id.toString(),
+    });
 
     const startedAt = new Date();
     const expiresAt = new Date(

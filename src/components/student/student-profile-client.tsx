@@ -15,12 +15,14 @@ export function StudentProfileClient({
   email,
   course,
   year,
+  identityEnrolled = false,
   stats,
 }: {
   name: string;
   email: string;
   course: string;
   year: string;
+  identityEnrolled?: boolean;
   stats: {
     assessmentsTaken: number;
     codingSolved: number;
@@ -59,6 +61,9 @@ export function StudentProfileClient({
           <div className="flex-1 min-w-0">
             <h2 className="font-display text-2xl font-bold break-words">{name}</h2>
             <p className="text-sm text-muted-foreground break-all">{email}</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Identity enrolled: {identityEnrolled ? "Yes" : "No"}
+            </p>
             {educationLine ? (
               <p className="mt-1 text-sm text-muted-foreground">{educationLine}</p>
             ) : (

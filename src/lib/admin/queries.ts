@@ -10,6 +10,7 @@ import { CodingSubmission } from "@/models/CodingSubmission";
 import { Result } from "@/models/Result";
 import { SecurityEvent } from "@/models/SecurityEvent";
 import { User } from "@/models/User";
+import { isCurrentIdentityEnrollment } from "@/lib/identity/status";
 import { SECURITY_VIOLATION_EVENT_TYPES } from "@/types/exam-security";
 
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
@@ -557,6 +558,7 @@ export type AdminStudentRow = {
   avgScore: number | null;
   violations: number;
   status: string;
+  identityEnrolled: boolean;
   createdAt: string;
 };
 
@@ -585,7 +587,9 @@ export async function listAdminStudents(options: {
   const [total, students] = await Promise.all([
     User.countDocuments(query),
     User.find(query)
-      .select("name email course status createdAt")
+      .select(
+        "name email course status createdAt role identityEnrollmentStatus faceIdentityVersion",
+      )
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(pageSize),
@@ -660,6 +664,7 @@ export async function listAdminStudents(options: {
         : null,
       violations: violationMap.get(student._id.toString()) ?? 0,
       status: student.status,
+      identityEnrolled: isCurrentIdentityEnrollment(student),
       createdAt: student.createdAt.toISOString(),
     })),
     total,

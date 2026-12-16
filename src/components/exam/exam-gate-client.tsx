@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Camera, Mic, Wifi } from "lucide-react";
 import { startExamAction } from "@/lib/actions/exam";
 import { CameraPrecheck } from "@/components/exam/camera-precheck";
+import { IdentityGate } from "@/components/exam/identity-gate";
 import { displayType, type SerializedAssessment } from "@/lib/serializers";
 import { normalizeAssessmentSecurity } from "@/types/assessment-security";
 import { Button } from "@/components/ui/button";
@@ -14,15 +15,20 @@ export function ExamGateClient({
   assessment,
   activeAttemptId,
   latestResultAttemptId,
+  identityEnrolled = false,
 }: {
   assessment: SerializedAssessment;
   activeAttemptId?: string | null;
   latestResultAttemptId?: string | null;
+  identityEnrolled?: boolean;
 }) {
   const router = useRouter();
   const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
-  const [cameraStep, setCameraStep] = useState(false);
+  const [phase, setPhase] = useState<"details" | "identity" | "camera">(
+    "details",
+  );
+  const [preferredDeviceId, setPreferredDeviceId] = useState<string>();
   const security = normalizeAssessmentSecurity(assessment.security);
 
   const requestFullscreenIfNeeded = () => {
@@ -65,6 +71,9 @@ export function ExamGateClient({
       const result = await startExamAction(assessment.id);
       if ("error" in result && result.error) {
         setError(result.error);
+        if (result.error.startsWith("Identity verification")) {
+          setPhase("identity");
+        }
         return;
       }
       if ("attempt" in result && result.attempt) {
@@ -75,22 +84,55 @@ export function ExamGateClient({
 
   const onStartClick = () => {
     setError("");
-    if (security.requireCamera) {
-      setCameraStep(true);
+    if (activeAttemptId) {
+      if (security.requireCamera) {
+        setPhase("camera");
+        return;
+      }
+      startExam();
       return;
     }
-    startExam();
+    setPhase("identity");
   };
 
-  if (cameraStep) {
+  if (phase === "identity") {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-6 bg-background relative">
+        <div className="absolute inset-0 grid-bg opacity-50 pointer-events-none" />
+        <div className="relative card-soft p-8 max-w-lg w-full shadow-elevated">
+          <IdentityGate
+            assessmentId={assessment.id}
+            initiallyEnrolled={identityEnrolled}
+            externalError={error}
+            onCancel={() => {
+              setError("");
+              setPhase("details");
+            }}
+            onVerified={(deviceId) => {
+              setError("");
+              if (security.requireCamera) {
+                setPreferredDeviceId(deviceId);
+                setPhase("camera");
+                return;
+              }
+              startExam();
+            }}
+          />
+        </div>
+      </div>
+    );
+  }
+
+  if (phase === "camera") {
     return (
       <div className="min-h-screen flex items-center justify-center p-6 bg-background relative">
         <div className="absolute inset-0 grid-bg opacity-50 pointer-events-none" />
         <div className="relative card-soft p-8 max-w-lg w-full shadow-elevated">
           <CameraPrecheck
-            onCancel={() => setCameraStep(false)}
+            initialDeviceId={preferredDeviceId}
+            onCancel={() => setPhase(activeAttemptId ? "details" : "identity")}
             onConfirmed={({ deviceId }) => {
-              setCameraStep(false);
+              setPhase("details");
               startExam(deviceId);
             }}
           />
@@ -114,6 +156,12 @@ export function ExamGateClient({
         {assessment.description && (
           <p className="text-sm text-muted-foreground mt-3">
             {assessment.description}
+          </p>
+        )}
+        {!activeAttemptId && (
+          <p className="text-sm text-muted-foreground mt-3">
+            A new attempt starts only after a live face check matches the
+            profile photo on your student account.
           </p>
         )}
 
