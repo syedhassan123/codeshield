@@ -36,6 +36,10 @@
   --radius: 0.75rem;
   --shadow-card: 0 1px 3px oklch(20% 0.04 265 / 0.04), 0 4px 12px oklch(20% 0.04 265 / 0.05);
   --shadow-elevated: 0 8px 24px -4px oklch(20% 0.04 265 / 0.1), 0 4px 8px -2px oklch(20% 0.04 265 / 0.06);
+
+  --font-sans: "Inter Variable", sans-serif;
+  --font-display: "Plus Jakarta Sans Variable", sans-serif;
+  --font-mono: "JetBrains Mono Variable", monospace;
 }
 
 @theme inline {
