@@ -1,16 +1,15 @@
-import { notFound } from "next/navigation";
 import mongoose from "mongoose";
 import { ExamGateClient } from "@/components/exam/exam-gate-client";
+import { AssessmentUnavailable } from "@/components/student/assessment-unavailable";
 import { connectDB } from "@/lib/db";
 import { createServerOp, maskId } from "@/lib/debug";
-import { findPublishedAssessmentForStudent } from "@/lib/exam/access";
+import { resolveStudentAssessmentAccess } from "@/lib/exam/access";
 import { ensureAttemptNotExpired } from "@/lib/exam/finalize";
 import { requirePageRole } from "@/lib/safe-auth";
 import { serializeAssessment } from "@/lib/serializers";
 import { isCurrentIdentityEnrollment } from "@/lib/identity/status";
 import { Attempt } from "@/models/Attempt";
 import { User } from "@/models/User";
-import { ActionError } from "@/lib/auth-guards";
 
 export default async function ExamGatePage({
   params,
@@ -30,18 +29,22 @@ export default async function ExamGatePage({
   await connectDB();
   const studentId = new mongoose.Types.ObjectId(session.user.id);
 
-  let doc;
+  let access;
   try {
-    doc = await op.runMongo("student assessment access lookup", () =>
-      findPublishedAssessmentForStudent(id, session.user.id),
+    access = await op.runMongo("student assessment access lookup", () =>
+      resolveStudentAssessmentAccess(id, session.user.id),
     );
-  } catch (error) {
+  } catch {
     op.fail("not_found_or_not_visible", { resourceId: maskId(id) });
-    if (error instanceof ActionError) {
-      notFound();
-    }
-    throw error;
+    return <AssessmentUnavailable reason="unavailable" />;
   }
+
+  if (!access.ok) {
+    op.fail("not_found_or_not_visible", { resourceId: maskId(id) });
+    return <AssessmentUnavailable reason={access.reason} />;
+  }
+
+  const doc = access.doc;
 
   const activeDoc = await op.runMongo("find active attempt", () =>
     Attempt.findOne({

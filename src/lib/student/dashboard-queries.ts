@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import type { ChartPoint } from "@/components/charts/simple-charts";
 import { formatRelativeTime } from "@/lib/admin/format";
 import { serializeAssessment } from "@/lib/serializers";
+import { studentAssessmentCardState } from "@/lib/student/assessment-state";
 import { Assessment } from "@/models/Assessment";
 import { Attempt } from "@/models/Attempt";
 import { Certificate } from "@/models/Certificate";
@@ -30,6 +31,8 @@ export type StudentDashboardAssessment = ReturnType<
 > & {
   attemptStatus: "not_started" | "in_progress" | "completed";
   inProgressAttemptId?: string;
+  latestResultAttemptId?: string;
+  card: ReturnType<typeof studentAssessmentCardState>;
 };
 
 export type StudentDashboardActivity = {
@@ -41,7 +44,7 @@ export type StudentDashboardActivity = {
 
 function publishedAssessmentQuery(studentId: mongoose.Types.ObjectId) {
   return {
-    status: "published" as const,
+    status: { $in: ["published", "scheduled"] as const },
     $or: [
       { visibility: "all" as const },
       { visibility: "assigned" as const, assignedStudentIds: studentId },
@@ -163,31 +166,44 @@ export async function getStudentDashboardData(studentId: string) {
     Certificate.countDocuments({ studentId: studentOid, status: "issued" }),
   ]);
 
-  const attemptByAssessment = new Map(
-    attempts.map((attempt) => [attempt.assessmentId.toString(), attempt]),
-  );
+  const attemptsByAssessment = new Map<string, typeof attempts>();
+  for (const attempt of attempts) {
+    const key = attempt.assessmentId.toString();
+    const list = attemptsByAssessment.get(key) ?? [];
+    list.push(attempt);
+    attemptsByAssessment.set(key, list);
+  }
 
   const upcoming: StudentDashboardAssessment[] = assessmentDocs.map((doc) => {
-    const attempt = attemptByAssessment.get(doc._id.toString());
+    const list = attemptsByAssessment.get(doc._id.toString()) ?? [];
+    const inProgress = list.find((attempt) => attempt.status === "in_progress");
+    const latestClosed = list.find(
+      (attempt) =>
+        attempt.status === "submitted" || attempt.status === "expired",
+    );
     let attemptStatus: StudentDashboardAssessment["attemptStatus"] =
       "not_started";
-    if (attempt?.status === "in_progress") attemptStatus = "in_progress";
-    else if (
-      attempt &&
-      (attempt.status === "submitted" || attempt.status === "expired")
-    ) {
-      attemptStatus = "completed";
-    }
+    if (inProgress) attemptStatus = "in_progress";
+    else if (latestClosed) attemptStatus = "completed";
+
+    const inProgressAttemptId = inProgress?._id.toString();
+    const latestResultAttemptId = latestClosed?._id.toString();
 
     return {
       ...serializeAssessment(doc, {
         questionCount: doc.questionIds?.length ?? 0,
       }),
       attemptStatus,
-      inProgressAttemptId:
-        attempt?.status === "in_progress"
-          ? attempt._id.toString()
-          : undefined,
+      inProgressAttemptId,
+      latestResultAttemptId,
+      card: studentAssessmentCardState({
+        assessmentId: doc._id.toString(),
+        assessmentStatus: doc.status,
+        scheduledAt: doc.scheduledAt ? new Date(doc.scheduledAt).toISOString() : null,
+        attemptStatus,
+        inProgressAttemptId,
+        latestResultAttemptId,
+      }),
     };
   });
 

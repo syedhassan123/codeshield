@@ -14,26 +14,14 @@ import {
 } from "@/lib/serializers";
 import { cn } from "@/lib/utils";
 
-function attemptStatusLabel(
-  status: "not_started" | "in_progress" | "completed",
-) {
-  switch (status) {
-    case "in_progress":
-      return "In progress";
-    case "completed":
-      return "Completed";
-    default:
-      return "Not started";
-  }
-}
-
 function attemptStatusVariant(
-  status: "not_started" | "in_progress" | "completed",
+  kind: "available" | "scheduled" | "in_progress" | "completed" | "unavailable",
 ) {
-  switch (status) {
+  switch (kind) {
     case "in_progress":
       return "primary" as const;
     case "completed":
+    case "available":
       return "success" as const;
     default:
       return "muted" as const;
@@ -192,12 +180,7 @@ export default async function StudentDashboardPage() {
               {upcoming.map((a) => (
                 <li key={a.id}>
                   <Link
-                    href={
-                      a.attemptStatus === "in_progress" &&
-                      a.inProgressAttemptId
-                        ? `/student/exam/session/${a.inProgressAttemptId}`
-                        : `/student/exam/${a.id}`
-                    }
+                    href={a.card.href || "/student/assessments"}
                     className="flex items-center gap-3 p-3 rounded-xl border border-border hover:border-primary/40 hover:bg-muted/20 transition-colors group"
                   >
                     <div
@@ -213,8 +196,8 @@ export default async function StudentDashboardPage() {
                         <span className="font-semibold text-sm truncate">
                           {a.title}
                         </span>
-                        <StatusBadge variant={attemptStatusVariant(a.attemptStatus)}>
-                          {attemptStatusLabel(a.attemptStatus)}
+                        <StatusBadge variant={attemptStatusVariant(a.card.kind)}>
+                          {a.card.badge}
                         </StatusBadge>
                       </div>
                       <p className="text-[11px] text-muted-foreground leading-relaxed">
@@ -243,7 +226,11 @@ export default async function StudentDashboardPage() {
               {upcomingInterviews.map((interview) => (
                 <li key={interview.id}>
                   <Link
-                    href={`/interviewer/lobby/${interview.id}`}
+                    href={
+                      interview.isJoinable
+                        ? `/interviewer/lobby/${interview.id}`
+                        : "/student/interviews"
+                    }
                     className="flex items-center gap-3 p-3 rounded-xl border border-border hover:border-primary/40 hover:bg-muted/20 transition-colors group"
                   >
                     <div className="w-10 h-10 rounded-lg shrink-0 flex items-center justify-center text-xs font-bold bg-primary-soft text-primary">

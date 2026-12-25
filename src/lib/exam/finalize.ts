@@ -4,7 +4,10 @@ import { issueCertificateIfEligible } from "@/lib/certificates/issue";
 import { evaluateAgainstTests } from "@/lib/coding/evaluate";
 import { debugLog, logAuthorization, maskId } from "@/lib/debug";
 import { recalculateResultScores } from "@/lib/exam/score";
-import { abandonIncompleteRecordings } from "@/lib/exam/recording-finalize";
+import {
+  abandonIncompleteRecordings,
+  reconcileStaleRecordingsForClosedAttempts,
+} from "@/lib/exam/recording-finalize";
 import { notifyResultReady } from "@/lib/notifications/events";
 import { Answer } from "@/models/Answer";
 import type { AttemptDocument } from "@/models/Attempt";
@@ -163,6 +166,8 @@ export async function expireOverdueInProgressAttempts(limit = 40) {
     await finalizeAttempt(attempt, "expired");
   }
 
+  await reconcileStaleRecordingsForClosedAttempts().catch(() => 0);
+
   return overdue.length;
 }
 
@@ -193,6 +198,10 @@ export async function finalizeAttempt(
   }
 
   if (live.resultId) {
+    return live;
+  }
+
+  if (live.resultDeletedAt) {
     return live;
   }
 

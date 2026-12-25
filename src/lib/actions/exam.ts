@@ -434,6 +434,9 @@ export async function getExamResultAction(attemptId: string) {
       Result.findOne({ attemptId: attempt._id, studentId: session.user.id }),
     );
     if (!result) {
+      if (attempt.resultDeletedAt) {
+        throw new ActionError("This result is no longer available.");
+      }
       attempt = await finalizeAttempt(
         attempt,
         attempt.status === "expired" ? "expired" : "submitted",

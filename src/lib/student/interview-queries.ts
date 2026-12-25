@@ -2,7 +2,6 @@ import mongoose from "mongoose";
 import {
   formatInterviewDate,
   formatInterviewDateTime,
-  formatInterviewStatus,
 } from "@/lib/interviewer/format";
 import { isValidObjectId } from "@/lib/interviewer/queries";
 import { Interview } from "@/models/Interview";
@@ -18,11 +17,47 @@ export type SerializedStudentInterview = {
   formattedDate: string;
   formattedTime: string;
   durationMin: number;
+  scheduledAt: string;
   status: InterviewStatus;
   displayStatus: string;
   meetingUrl: string | null;
   isJoinable: boolean;
 };
+
+function interviewWindowEnd(scheduledAt: Date, durationMin: number) {
+  return new Date(scheduledAt).getTime() + durationMin * 60 * 1000;
+}
+
+export function studentInterviewDisplayStatus(input: {
+  status: InterviewStatus;
+  scheduledAt: Date;
+  durationMin: number;
+  now?: number;
+}) {
+  const now = input.now ?? Date.now();
+  if (input.status === "cancelled") return "Cancelled";
+  if (input.status === "completed") return "Completed";
+  if (input.status === "in_progress") return "In Progress";
+  const start = new Date(input.scheduledAt).getTime();
+  const end = interviewWindowEnd(input.scheduledAt, input.durationMin);
+  if (now < start) return "Upcoming";
+  if (now <= end) return "Joinable";
+  return "Missed";
+}
+
+export function isStudentInterviewJoinable(input: {
+  status: InterviewStatus;
+  scheduledAt: Date;
+  durationMin: number;
+  now?: number;
+}) {
+  const now = input.now ?? Date.now();
+  if (input.status === "in_progress") return true;
+  if (input.status !== "scheduled") return false;
+  const start = new Date(input.scheduledAt).getTime();
+  const end = interviewWindowEnd(input.scheduledAt, input.durationMin);
+  return now >= start && now <= end;
+}
 
 type InterviewLean = {
   _id: mongoose.Types.ObjectId;
@@ -54,10 +89,19 @@ function serializeStudentInterview(doc: InterviewLean): SerializedStudentIntervi
     formattedDate: formatInterviewDate(doc.scheduledAt),
     formattedTime,
     durationMin: doc.durationMin,
+    scheduledAt: new Date(doc.scheduledAt).toISOString(),
     status,
-    displayStatus: formatInterviewStatus(status),
+    displayStatus: studentInterviewDisplayStatus({
+      status,
+      scheduledAt: doc.scheduledAt,
+      durationMin: doc.durationMin,
+    }),
     meetingUrl: doc.meetingUrl ?? null,
-    isJoinable: status === "scheduled" || status === "in_progress",
+    isJoinable: isStudentInterviewJoinable({
+      status,
+      scheduledAt: doc.scheduledAt,
+      durationMin: doc.durationMin,
+    }),
   };
 }
 
@@ -90,11 +134,13 @@ export async function getStudentUpcomingInterviews(
     status: { $in: ["scheduled", "in_progress"] },
   })
     .sort({ scheduledAt: 1 })
-    .limit(limit)
     .populate("interviewerId", INTERVIEWER_FIELDS)
     .lean<InterviewLean[]>();
 
-  return docs.map(serializeStudentInterview);
+  return docs
+    .map(serializeStudentInterview)
+    .filter((interview) => interview.displayStatus !== "Missed")
+    .slice(0, limit);
 }
 
 export async function getStudentInterview(
@@ -122,14 +168,19 @@ export async function getStudentInterview(
 export function partitionStudentInterviews(interviews: SerializedStudentInterview[]) {
   const upcoming = interviews
     .filter(
-      (item) => item.status === "scheduled" || item.status === "in_progress",
+      (item) =>
+        item.status === "in_progress" ||
+        (item.status === "scheduled" && item.displayStatus !== "Missed"),
     )
-    .sort((a, b) => a.formattedDate.localeCompare(b.formattedDate));
+    .sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt));
   const past = interviews
     .filter(
-      (item) => item.status === "completed" || item.status === "cancelled",
+      (item) =>
+        item.status === "completed" ||
+        item.status === "cancelled" ||
+        item.displayStatus === "Missed",
     )
-    .sort((a, b) => b.formattedDate.localeCompare(a.formattedDate));
+    .sort((a, b) => b.scheduledAt.localeCompare(a.scheduledAt));
 
   return { upcoming, past };
 }

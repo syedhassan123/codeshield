@@ -184,7 +184,7 @@ async function seed() {
       title: "Foundations of Python",
       description: "Core Python concepts and problem solving.",
       instructions:
-        "You will be monitored by AI proctoring (face, eye, behavior)\nTab switching, copy/paste, right-click and dev tools are disabled\n5 violations will auto-submit your exam\nStay in full-screen until you finish",
+        "You will be monitored by AI proctoring (face, eye, behavior)\nTab switching, copy/paste, right-click and dev tools are disabled\nViolations may be recorded and reviewed by administrators.\nStay in full-screen until you finish",
       type: "mixed",
       category: "Programming",
       difficulty: "medium",

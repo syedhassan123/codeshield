@@ -60,6 +60,11 @@ const AttemptSchema = new Schema(
       ref: "Result",
       default: null,
     },
+    /** Set when an admin deletes the Result without deleting the Attempt. */
+    resultDeletedAt: {
+      type: Date,
+      default: null,
+    },
   },
   { timestamps: true },
 );
