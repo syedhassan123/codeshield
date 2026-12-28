@@ -6,7 +6,7 @@ import { prepareIdentityRuntime } from "@/lib/identity/engine";
  * Later identity requests reuse that same cached promise.
  */
 export function registerNodeInstrumentation() {
-  void prepareIdentityRuntime().catch(() => {
+  void prepareIdentityRuntime("warmup").catch(() => {
     console.error("FACE_IDENTITY_MODELS_UNAVAILABLE");
   });
 }
