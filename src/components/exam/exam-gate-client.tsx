@@ -158,7 +158,7 @@ export function ExamGateClient({
             {assessment.description}
           </p>
         )}
-        {!activeAttemptId && !latestResultAttemptId && (
+        {!activeAttemptId && (
           <p className="text-sm text-muted-foreground mt-3">
             A new attempt starts only after a live face check matches the
             profile photo on your student account.
@@ -229,22 +229,25 @@ export function ExamGateClient({
           <Button asChild variant="outline" className="flex-1">
             <Link href="/student/assessments">Cancel</Link>
           </Button>
-          {latestResultAttemptId && !activeAttemptId ? (
-            <Button asChild className="flex-1">
-              <Link href={`/student/exam/result/${latestResultAttemptId}`}>
-                View Result
-              </Link>
-            </Button>
-          ) : (
-            <Button className="flex-1" onClick={onStartClick} disabled={pending}>
-              {pending
-                ? "Starting…"
-                : activeAttemptId
-                  ? "Resume Exam"
-                  : "I Agree · Start Exam"}
-            </Button>
-          )}
+          <Button className="flex-1" onClick={onStartClick} disabled={pending}>
+            {pending
+              ? "Starting…"
+              : activeAttemptId
+                ? "Resume Exam"
+                : "I Agree · Start Exam"}
+          </Button>
         </div>
+
+        {latestResultAttemptId && !activeAttemptId && (
+          <p className="text-center mt-3">
+            <Link
+              href={`/student/exam/result/${latestResultAttemptId}`}
+              className="text-xs font-semibold text-primary"
+            >
+              View previous result
+            </Link>
+          </p>
+        )}
       </div>
     </div>
   );

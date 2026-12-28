@@ -34,17 +34,6 @@ export function studentAssessmentCardState(input: {
     };
   }
 
-  if (input.attemptStatus === "completed") {
-    return {
-      kind: "completed",
-      badge: "Completed",
-      cta: "View Result",
-      href: input.latestResultAttemptId
-        ? `/student/exam/result/${input.latestResultAttemptId}`
-        : `/student/exam/${input.assessmentId}`,
-    };
-  }
-
   if (input.assessmentStatus === "scheduled") {
     if (scheduledAt && scheduledAt > now) {
       return {
@@ -77,6 +66,15 @@ export function studentAssessmentCardState(input: {
       badge: "Unavailable",
       cta: null,
       href: null,
+    };
+  }
+
+  if (input.attemptStatus === "completed") {
+    return {
+      kind: "completed",
+      badge: "Completed",
+      cta: "Start Assessment",
+      href: `/student/exam/${input.assessmentId}`,
     };
   }
 
