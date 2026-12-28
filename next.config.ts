@@ -8,14 +8,17 @@ const nextConfig: NextConfig = {
     "*": [
       "./assets/face-identity/**/*",
       "./node_modules/@tensorflow/tfjs-backend-wasm/dist/*.wasm",
+      "./src/lib/identity/tfjs-cpu-shim.cjs",
     ],
     "/*": [
       "./assets/face-identity/**/*",
       "./node_modules/@tensorflow/tfjs-backend-wasm/dist/*.wasm",
+      "./src/lib/identity/tfjs-cpu-shim.cjs",
     ],
     "/**/*": [
       "./assets/face-identity/**/*",
       "./node_modules/@tensorflow/tfjs-backend-wasm/dist/*.wasm",
+      "./src/lib/identity/tfjs-cpu-shim.cjs",
     ],
   },
   serverExternalPackages: [
