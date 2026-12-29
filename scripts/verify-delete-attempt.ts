@@ -9,6 +9,7 @@ import mongoose from "mongoose";
 import { deleteAttemptForAdmin, deleteResultForAttempt } from "../src/lib/admin/data-lifecycle";
 import { ActionError } from "../src/lib/auth-guards";
 import { connectDB } from "../src/lib/db";
+import { finalizeAttempt } from "../src/lib/exam/finalize";
 import { getStorageProvider } from "../src/lib/storage";
 import { Answer } from "../src/models/Answer";
 import { Assessment } from "../src/models/Assessment";
@@ -408,7 +409,16 @@ async function expectDeleteResultKeepsAttempt(
   const kept = await Attempt.findById(attempt._id).lean();
   assert(kept, "delete result still keeps the attempt");
   assert(!kept?.resultId, "delete result clears attempt.resultId");
+  assert(kept?.resultDeletedAt, "delete result marks the attempt so viewing cannot recreate it");
   assert(!(await Result.findById(result._id)), "delete result still removes the result");
+
+  const live = await Attempt.findById(attempt._id);
+  assert(live, "attempt still exists after result deletion");
+  await finalizeAttempt(live!, "submitted");
+  assert(
+    !(await Result.findOne({ attemptId: attempt._id })),
+    "finalize after admin result deletion does not recreate a Result",
+  );
 }
 
 main().catch(async (error) => {

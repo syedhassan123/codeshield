@@ -7,6 +7,12 @@ import {
   faceIdentityModelDir,
 } from "@/lib/identity/model-assets";
 import { loadFaceApiRuntime, prepareWasmBackend } from "./tfjs-cpu-shim.cjs";
+import {
+  identityRuntimeSnapshot,
+  logIdentityRuntime,
+  logIdentityRuntimeFailure,
+  type IdentityInitSource,
+} from "@/lib/identity/runtime-diagnostics";
 
 export { FaceIdentityModelError, faceIdentityModelDir };
 
@@ -59,6 +65,20 @@ type FaceApiNamespace = {
  */
 let loading: Promise<FaceApiNamespace> | null = null;
 let activeBackend: "wasm" | "cpu" | null = null;
+let initStartedAt = 0;
+let initSource: IdentityInitSource = "request";
+
+function initDurationMs() {
+  return Math.max(0, Math.round(performance.now() - initStartedAt));
+}
+
+function currentBackend(faceapi?: FaceApiNamespace) {
+  try {
+    return faceapi?.tf.getBackend() ?? activeBackend;
+  } catch {
+    return activeBackend;
+  }
+}
 
 export function identityRuntimeBackend() {
   return activeBackend;
@@ -75,39 +95,116 @@ async function selectIdentityBackend(faceapi: FaceApiNamespace) {
         return;
       }
     }
-  } catch {
+    logIdentityRuntimeFailure(
+      "wasm_backend_init",
+      new Error("WASM backend was not selected."),
+      {
+        source: initSource,
+        backend: currentBackend(faceapi),
+        durationMs: initDurationMs(),
+      },
+    );
+  } catch (error) {
+    logIdentityRuntimeFailure("wasm_backend_init", error, {
+      source: initSource,
+      backend: currentBackend(faceapi),
+      durationMs: initDurationMs(),
+    });
     // The pure JS CPU backend remains available on the same TensorFlow module.
   }
-  const ready = await faceapi.tf.setBackend("cpu");
-  if (!ready) throw new FaceIdentityModelError();
-  await faceapi.tf.ready();
-  activeBackend = "cpu";
-  console.error("IDENTITY_RUNTIME_CPU_FALLBACK");
+  try {
+    const ready = await faceapi.tf.setBackend("cpu");
+    if (!ready) throw new FaceIdentityModelError();
+    await faceapi.tf.ready();
+    activeBackend = "cpu";
+    console.error("IDENTITY_RUNTIME_CPU_FALLBACK");
+  } catch (error) {
+    logIdentityRuntimeFailure("cpu_backend_init", error, {
+      source: initSource,
+      backend: currentBackend(faceapi),
+      durationMs: initDurationMs(),
+    });
+    throw error;
+  }
 }
 
-async function loadFaceApi() {
+async function loadModelFromDisk(
+  stage: string,
+  load: () => Promise<void>,
+  faceapi: FaceApiNamespace,
+) {
+  try {
+    await load();
+  } catch (error) {
+    logIdentityRuntimeFailure(stage, error, {
+      source: initSource,
+      backend: currentBackend(faceapi),
+      durationMs: initDurationMs(),
+    });
+    throw error;
+  }
+}
+
+async function loadFaceApi(source: IdentityInitSource = "request") {
   if (!loading) {
+    initSource = source;
+    initStartedAt = performance.now();
+    logIdentityRuntime("START", {
+      source,
+      durationMs: 0,
+      ...identityRuntimeSnapshot(null),
+    });
     const pending = (async () => {
       let dir: string;
       try {
         dir = (await assertIdentityModelAssets()).dir;
       } catch (error) {
         if (error instanceof FaceIdentityModelError) throw error;
+        logIdentityRuntimeFailure("model_directory_resolution", error, {
+          source: initSource,
+          durationMs: initDurationMs(),
+        });
         throw new FaceIdentityModelError();
       }
 
-      const faceapi = loadFaceApiRuntime() as FaceApiNamespace;
+      let faceapi: FaceApiNamespace;
+      try {
+        faceapi = loadFaceApiRuntime() as FaceApiNamespace;
+      } catch (error) {
+        logIdentityRuntimeFailure("face_api_load", error, {
+          source: initSource,
+          durationMs: initDurationMs(),
+        });
+        throw error;
+      }
       try {
         await selectIdentityBackend(faceapi);
         // Detection, alignment, and the 128-d recognition net only.
         // Age, gender, and expression nets are never loaded.
-        await faceapi.nets.ssdMobilenetv1.loadFromDisk(dir);
-        await faceapi.nets.faceLandmark68Net.loadFromDisk(dir);
-        await faceapi.nets.faceRecognitionNet.loadFromDisk(dir);
+        await loadModelFromDisk(
+          "ssd_mobilenet_load",
+          () => faceapi.nets.ssdMobilenetv1.loadFromDisk(dir),
+          faceapi,
+        );
+        await loadModelFromDisk(
+          "face_landmark_load",
+          () => faceapi.nets.faceLandmark68Net.loadFromDisk(dir),
+          faceapi,
+        );
+        await loadModelFromDisk(
+          "face_recognition_load",
+          () => faceapi.nets.faceRecognitionNet.loadFromDisk(dir),
+          faceapi,
+        );
       } catch (error) {
         if (error instanceof FaceIdentityModelError) throw error;
         throw new FaceIdentityModelError();
       }
+      logIdentityRuntime("READY", {
+        source: initSource,
+        durationMs: initDurationMs(),
+        ...identityRuntimeSnapshot(currentBackend(faceapi)),
+      });
       return faceapi;
     })();
     loading = pending;
@@ -119,8 +216,8 @@ async function loadFaceApi() {
 }
 
 /** Start the shared model load. Safe to call more than once. */
-export function prepareIdentityRuntime() {
-  return loadFaceApi().then(() => undefined);
+export function prepareIdentityRuntime(source: IdentityInitSource = "request") {
+  return loadFaceApi(source).then(() => undefined);
 }
 
 function toDescriptor(value: Float32Array | number[] | undefined) {
@@ -165,7 +262,7 @@ function detectorOptions(faceapi: FaceApiNamespace) {
  * when exactly one face is present.
  */
 export async function analyzeIdentityImage(jpeg: Buffer): Promise<FaceAnalysis> {
-  const faceapi = await loadFaceApi();
+  const faceapi = await loadFaceApi("request");
   const decoded = await decodeIdentityTensor(faceapi, jpeg);
   try {
     const detailed = await faceapi
@@ -208,7 +305,7 @@ export type IdentityStageProfile = {
 export async function profileIdentityImage(jpeg: Buffer): Promise<IdentityStageProfile> {
   const totalStarted = performance.now();
   const initStarted = performance.now();
-  const faceapi = await loadFaceApi();
+  const faceapi = await loadFaceApi("request");
   const modelInitMs = performance.now() - initStarted;
 
   const decodeStarted = performance.now();

@@ -3,6 +3,7 @@ import { Award } from "lucide-react";
 import { connectDB } from "@/lib/db";
 import { createServerOp } from "@/lib/debug";
 import { requirePageRole } from "@/lib/safe-auth";
+import { certificateVerifyUrl } from "@/lib/app-url";
 import { getOwnedCertificate } from "@/lib/certificates/queries";
 import { CertificatePrintButton } from "@/components/certificates/certificate-print-button";
 
@@ -30,8 +31,6 @@ export default async function StudentCertificateDetailPage({
     getOwnedCertificate(id, session.user.id),
   );
 
-  console.log("Certificates",certificate)
-
   if (!certificate) {
     op.denied({ action: "view_certificate", reason: "NOT_FOUND_OR_NOT_OWNER" });
     notFound();
@@ -39,6 +38,7 @@ export default async function StudentCertificateDetailPage({
 
   op.allowed({ action: "view_certificate", role: session.user.role });
   op.respond({ certificateId: certificate.id });
+  const verifyUrl = await certificateVerifyUrl(certificate.certificateSerial);
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center bg-muted/30 p-6 print:bg-white print:p-0">
@@ -72,7 +72,7 @@ export default async function StudentCertificateDetailPage({
             Certificate ID: {certificate.certificateSerial}
           </p>
           <p className="text-[10px] text-muted-foreground mt-1">
-            Verify at yourdomain.com/verify/{certificate.certificateSerial}
+            Verify at {verifyUrl}
           </p>
         </div>
       </div>

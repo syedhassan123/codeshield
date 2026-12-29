@@ -8,7 +8,9 @@ import {
   displayType,
   serializeAssessment,
 } from "@/lib/serializers";
+import { studentAssessmentCardState } from "@/lib/student/assessment-state";
 import { Assessment } from "@/models/Assessment";
+import { Attempt } from "@/models/Attempt";
 import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
 
@@ -26,7 +28,7 @@ export default async function StudentAssessmentsPage() {
   const studentId = new mongoose.Types.ObjectId(session.user.id);
   const docs = await op.runMongo("fetching published assessments for student", () =>
     Assessment.find({
-      status: "published",
+      status: { $in: ["published", "scheduled"] },
       $or: [
         { visibility: "all" },
         { visibility: "assigned", assignedStudentIds: studentId },
@@ -34,16 +36,51 @@ export default async function StudentAssessmentsPage() {
     }).sort({ publishedAt: -1, updatedAt: -1 }),
   );
 
+  const attempts = await Attempt.find({ studentId })
+    .select("_id assessmentId status submittedAt startedAt")
+    .sort({ startedAt: -1 });
+
+  const attemptsByAssessment = new Map<string, typeof attempts>();
+  for (const attempt of attempts) {
+    const key = attempt.assessmentId.toString();
+    const list = attemptsByAssessment.get(key) ?? [];
+    list.push(attempt);
+    attemptsByAssessment.set(key, list);
+  }
+
   const sessionUser = session.user;
   op.allowed({ action: "list_published_assessments", role: sessionUser.role });
 
-  const assessments = op.respond({
-    assessments: docs.map((doc) =>
-      serializeAssessment(doc, {
-        questionCount: doc.questionIds?.length ?? 0,
+  const assessments = docs.map((doc) => {
+    const serialized = serializeAssessment(doc, {
+      questionCount: doc.questionIds?.length ?? 0,
+    });
+    const list = attemptsByAssessment.get(doc._id.toString()) ?? [];
+    const inProgress = list.find((attempt) => attempt.status === "in_progress");
+    const latestClosed = list.find(
+      (attempt) =>
+        attempt.status === "submitted" || attempt.status === "expired",
+    );
+    const attemptStatus = inProgress
+      ? ("in_progress" as const)
+      : latestClosed
+        ? ("completed" as const)
+        : ("not_started" as const);
+
+    return {
+      ...serialized,
+      card: studentAssessmentCardState({
+        assessmentId: serialized.id,
+        assessmentStatus: serialized.status,
+        scheduledAt: serialized.scheduledAt,
+        attemptStatus,
+        inProgressAttemptId: inProgress?._id.toString(),
+        latestResultAttemptId: latestClosed?._id.toString(),
       }),
-    ),
-  }).assessments;
+    };
+  });
+
+  op.respond({ assessments });
 
   return (
     <div>
@@ -70,12 +107,28 @@ export default async function StudentAssessmentsPage() {
               {displayType(a.type)} · {a.durationMin} m · {a.questionCount}{" "}
               questions · {a.totalMarks} marks
             </p>
-            <p className="text-[11px] text-success font-semibold mb-4">
-              Available · Published
+            <p
+              className={`text-[11px] font-semibold mb-4 ${
+                a.card.kind === "completed"
+                  ? "text-success"
+                  : a.card.kind === "unavailable"
+                    ? "text-muted-foreground"
+                    : "text-success"
+              }`}
+            >
+              {a.card.badge}
             </p>
-            <Button asChild className="mt-auto" size="sm">
-              <Link href={`/student/exam/${a.id}`}>Start Assessment</Link>
-            </Button>
+            {a.card.href && a.card.cta ? (
+              <Button asChild className="mt-auto" size="sm">
+                <Link href={a.card.href}>{a.card.cta}</Link>
+              </Button>
+            ) : (
+              <p className="mt-auto text-xs text-muted-foreground">
+                {a.card.kind === "scheduled"
+                  ? "This assessment has not started yet."
+                  : "This assessment is not available."}
+              </p>
+            )}
           </div>
         ))}
         {!assessments.length && (

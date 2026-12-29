@@ -47,6 +47,14 @@ function staticChecks() {
     "detail/print route independently enforces ownership",
   );
   assert(
+    !detailPage.includes("yourdomain.com"),
+    "certificate verify URL is not a hardcoded placeholder domain",
+  );
+  assert(
+    !detailPage.includes("console.log"),
+    "certificate detail does not log the certificate object",
+  );
+  assert(
     detailPage.includes("requirePageRole"),
     "detail/print route requires an authenticated student session",
   );

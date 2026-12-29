@@ -46,6 +46,7 @@ export async function deleteResultForAttempt(attemptId: string) {
 
   await result.deleteOne();
   attempt.resultId = null;
+  attempt.resultDeletedAt = new Date();
   await attempt.save();
 
   return { deletedResultId: result._id.toString() };
