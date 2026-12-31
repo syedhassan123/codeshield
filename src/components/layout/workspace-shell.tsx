@@ -171,7 +171,7 @@ export function WorkspaceShell({
     <div className="flex min-h-screen w-full min-w-0 bg-background">
       <aside className="hidden lg:flex w-64 shrink-0 flex-col border-r border-sidebar-border bg-sidebar sticky top-0 h-screen">
         <div className="h-16 px-5 flex items-center gap-2 border-b border-border">
-          <BrandMark />
+          <BrandMark href={`/${role}`} />
         </div>
         <div className="flex-1 p-3 space-y-1 overflow-y-auto min-w-0">
           <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold px-3 py-2">
@@ -207,7 +207,7 @@ export function WorkspaceShell({
             aria-label="Workspace navigation"
           >
             <div className="flex h-16 items-center justify-between gap-2 border-b border-border px-4">
-              <BrandMark compact />
+              <BrandMark compact href={`/${role}`} />
               <button
                 type="button"
                 onClick={() => setMobileNavOpen(false)}
@@ -253,7 +253,7 @@ export function WorkspaceShell({
               <Menu className="h-5 w-5 text-muted-foreground" />
             </button>
             <div className="lg:hidden shrink-0">
-              <BrandMark compact />
+              <BrandMark compact href={`/${role}`} />
             </div>
             <div className="order-last min-w-0 basis-full lg:order-none lg:basis-auto lg:flex-1">
               <WorkspaceSearch role={role} />
