@@ -1,0 +1,29 @@
+warning: in the working copy of 'scripts/seed.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'scripts/verify-delete-attempt.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'scripts/verify-phase16-certificates.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/app/student/assessments/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/app/student/certificates/[id]/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/app/student/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/lib/admin/data-lifecycle.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/lib/exam/access.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/lib/exam/finalize.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/lib/exam/recording-finalize.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/lib/student/dashboard-queries.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/models/Attempt.ts', LF will be replaced by CRLF the next time Git touches it
+ scripts/seed.ts                            |  2 [32m+[m[31m-[m
+ scripts/verify-delete-attempt.ts           | 10 [32m++++[m
+ scripts/verify-phase16-certificates.ts     |  8 [32m+++[m
+ src/app/student/assessments/page.tsx       | 77 [32m++++++++++++++++++++[m[31m----[m
+ src/app/student/certificates/[id]/page.tsx |  6 [32m+[m[31m-[m
+ src/app/student/exam/[id]/page.tsx         | 25 [32m++++[m[31m----[m
+ src/app/student/page.tsx                   | 35 [32m++++[m[31m-------[m
+ src/components/exam/exam-gate-client.tsx   | 35 [32m+++++[m[31m------[m
+ src/lib/actions/exam.ts                    |  3 [32m+[m
+ src/lib/admin/data-lifecycle.ts            |  1 [32m+[m
+ src/lib/exam/access.ts                     | 95 [32m+++++++++++++++++++++++[m[31m-------[m
+ src/lib/exam/finalize.ts                   | 11 [32m+++[m[31m-[m
+ src/lib/exam/recording-finalize.ts         | 58 [32m+++++++++++++++++[m[31m-[m
+ src/lib/student/dashboard-queries.ts       | 48 [32m++++++++++[m[31m-----[m
+ src/lib/student/interview-queries.ts       | 69 [32m+++++++++++++++++++[m[31m---[m
+ src/models/Attempt.ts                      |  5 [32m++[m
+ 16 files changed, 370 insertions(+), 118 deletions(-)

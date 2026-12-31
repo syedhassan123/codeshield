@@ -1,8 +1,15 @@
 import { ShieldCheck } from "lucide-react";
+import Link from "next/link";
 
-export function BrandMark({ compact = false }: { compact?: boolean }) {
+export function BrandMark({
+  compact = false,
+  href = "/",
+}: {
+  compact?: boolean;
+  href?: string;
+}) {
   return (
-    <div className="flex items-center gap-2.5">
+    <Link href={href} className="flex items-center gap-2.5">
       <div className="w-9 h-9 rounded-xl gradient-primary flex items-center justify-center shadow-glow">
         <ShieldCheck className="w-5 h-5 text-white" />
       </div>
@@ -16,6 +23,6 @@ export function BrandMark({ compact = false }: { compact?: boolean }) {
           </div>
         </div>
       )}
-    </div>
+    </Link>
   );
 }
